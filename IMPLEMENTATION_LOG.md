@@ -64,6 +64,14 @@ Each entry records: ID/date, phase/task IDs, branch, change and purpose, validat
 - **Limits:** Phase1 PR remains open for review. Required checks expand with future features; this is not SonarQube or complete application acceptance. Database/auth/notes are still later phases. The newest evidence-only commit reruns CI and is tracked on the linked PR.
 - **Next:** review Phase1 before merging; Phase2 implements MySQL and contracts on a new feature branch after integration.
 
+## IMP-0007 — 2026-12-21 — approved Notesify brand
+
+- **Phase/tasks:** 1; BRAND-001; update to the open Phase1 PR#2.
+- **User decision:** app name Notesify; slogan exactly “your daily notes keeper”.
+- **Change and purpose:** replaced the working Still brand in the live header/accessibility label, slogan/footer, page metadata, package names, and active README/design notes. Updated the editable prototype, user's standalone copy, and downloadable HTML so they share the approved identity. Recorded the requirement/task for future screens. Older verification screenshots remain historical evidence of the previous working name.
+- **Verification:** workspace links/lockfile regenerated; npm run check passed (lint, format, types,22 backend +10 frontend tests, builds). npm install reported0 audit findings. Actual browser title, accessible Notesify home label, exact slogan, and Connection ready verified;390px mobile had no overflow. [Updated brand preview](docs/implementation/screenshots/notesify-brand.png). GitHub CI runs on the updated PR commit.
+- **Limits:** repository URL/folder and API response contract are unchanged; this is a branding change within the Phase1 foundation, not a new application feature or release.
+
 ## Entry template
 
 ```text

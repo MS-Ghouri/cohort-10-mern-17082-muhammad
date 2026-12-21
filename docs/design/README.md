@@ -1,6 +1,6 @@
 # UI reference
 
-[Open the standalone prototype](prototype.html) in a browser. User-selected palette: warm ivory and sage green. The current proposed brand is “Still.”
+[Open the standalone prototype](prototype.html) in a browser. User-selected palette: warm ivory and sage green. The approved brand is **Notesify**, with slogan **your daily notes keeper**.
 
 This is a visual/interaction concept with fictional data that resets on refresh. It demonstrates dialogs rather than real routes and uses lightweight browser editing rather than the production TipTap implementation.
 

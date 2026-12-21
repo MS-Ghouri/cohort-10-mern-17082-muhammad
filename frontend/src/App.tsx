@@ -24,11 +24,11 @@ export default function App() {
   return (
     <div className="shell">
       <header className="header">
-        <a className="brand" href="/" aria-label="Still home">
+        <a className="brand" href="/" aria-label="Notesify home">
           <span className="brand-mark" aria-hidden="true">
-            s
+            n
           </span>
-          still<span className="brand-dot">.</span>
+          Notesify<span className="brand-dot">.</span>
         </a>
         <span className="preview">Development preview</span>
       </header>
@@ -40,11 +40,7 @@ export default function App() {
             <br />
             to think<span>.</span>
           </h1>
-          <p className="lede">
-            For passing ideas, meaningful plans,
-            <br />
-            and everything on your mind.
-          </p>
+          <p className="lede">your daily notes keeper</p>
         </div>
         <section className="connection-card" aria-labelledby="space-heading">
           <div className="paper-art" aria-hidden="true">
@@ -84,7 +80,7 @@ export default function App() {
       </main>
       <footer>
         <span>THOUGHTFULLY SIMPLE.</span>
-        <span>Still · A quiet place to begin.</span>
+        <span>Notesify · your daily notes keeper</span>
       </footer>
     </div>
   );

@@ -10,6 +10,10 @@
 
 - Clean upstream delivery policy and a read-only file/history audit to keep agent guidance and internal records in the fork.
 
+### Branding
+
+- Approved Notesify application name and “your daily notes keeper” slogan on the running preview and editable prototype.
+
 ### Phase1 foundation
 
 - Runnable React/Express TypeScript workspaces, validated environment, safe HTTP logging/errors, request IDs, and shutdown.

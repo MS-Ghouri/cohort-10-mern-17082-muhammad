@@ -1,4 +1,6 @@
-# Notes App
+# Notesify
+
+*your daily notes keeper*
 
 Cohort 10 assignment for Muhammad Shayan Ghouri. A private, rich-text notes web application with a warm ivory and sage interface.
 

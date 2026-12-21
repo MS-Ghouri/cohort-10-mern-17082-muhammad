@@ -38,6 +38,10 @@ Source: [architecture reference](reference/Notes-App-Architecture.pdf). These ID
 | REL-001 | Candidate verification, source/tag/changelog, promotions, upstream main PR; record acceptance separately from submission | 8 |
 | REL-002 | Clean submission branch from upstream/main contains only approved delivery files/history; excludes agent guidance, internal records, prototype/reference copies, and unnecessary files | 0,8 |
 
+## Branding
+
+- **BRAND-001:** application name **Notesify**, slogan exactly **your daily notes keeper**; use consistently on the live screen, page metadata, editable prototype, and active project documentation.
+
 ## Scope boundaries
 
 Required routes: `/login`, `/signup`, `/dashboard`, `/notes/new`, `/notes/:id`, `/profile`, and unknown-route404. Required APIs: auth register/login/logout, users/me, notes list/read/create/update/delete, and health/readiness.

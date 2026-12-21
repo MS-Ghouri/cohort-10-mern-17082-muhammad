@@ -7,7 +7,7 @@ const config = loadConfig(process.env);
 const logger = createLogger(config);
 const app = createApp({ config, logger });
 const server = app.listen(config.PORT, '127.0.0.1', () => {
-  logger.info({ port: config.PORT }, 'Notes API listening');
+  logger.info({ port: config.PORT }, 'Notesify API listening');
 });
 const shutdown = createShutdown(server, logger);
 process.once('SIGINT', () => shutdown('SIGINT'));
