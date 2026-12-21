@@ -36,6 +36,7 @@ Source: [architecture reference](reference/Notes-App-Architecture.pdf). These ID
 | QA-003 | SonarQube analysis and documented gate: >=80% new-code coverage, <3% duplication, documented quality/security expectations | 7 |
 | DOC-001 | README/setup/env/migrations/API/test/analysis/demo docs, short learning/decision records, no real secrets/data | 0–8 |
 | REL-001 | Candidate verification, source/tag/changelog, promotions, upstream main PR; record acceptance separately from submission | 8 |
+| REL-002 | Clean submission branch from upstream/main contains only approved delivery files/history; excludes agent guidance, internal records, prototype/reference copies, and unnecessary files | 0,8 |
 
 ## Scope boundaries
 

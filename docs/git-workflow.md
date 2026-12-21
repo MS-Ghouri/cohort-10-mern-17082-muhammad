@@ -7,7 +7,7 @@
 | origin | https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad | Push working branches and releases to user's fork |
 | upstream | https://github.com/10pshine-cohort-10/cohort-10-mern-17082-muhammad | Fetch original changes; submit reviewed cross-fork PRs |
 
-Agreed flow: `focused work branch → origin/develop → origin/test → origin/staging → origin/main → PR to upstream/main`.
+Agreed flow: `focused work branch → origin/develop → origin/test → origin/staging → origin/main → clean submission/<version> → PR to upstream/main`.
 
 Upstream maintainers approve/merge the final PR and can require another target. Never assume fork admin access means permission to bypass upstream workflow. Both repositories are public; commit only safe source and examples.
 
@@ -24,6 +24,10 @@ Keep `clonebranch` intact until it is deliberately retired; it is not the implem
 Tests run on feature PRs and integration changes, not only on the test branch. New feature work stays off a frozen candidate. Candidate fixes use reviewed branches from the candidate and are merged back to develop; release hotfixes also return to develop. Use normal merges to reconcile promotion history.
 
 Feature PRs can squash; shared-branch promotions use merge commits to preserve ancestry. No force pushes or blind resets of shared branches. Fetch and inspect upstream changes at milestone boundaries before merging them into the fork.
+
+## Clean original-repository delivery
+
+Follow [the submission policy](upstream-submission.md). Create a clean submission branch from upstream/main using only approved delivery files from the accepted fork main release. Do not merge internal development commits into it or rely on deleting unwanted files afterward. Audit both file changes and proposed history with scripts/audit_upstream_submission.py from the development checkout. Internal records remain in the fork; the original receives only required application/delivery content.
 
 ## Local settings
 

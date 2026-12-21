@@ -24,7 +24,8 @@ States: TODO, IN PROGRESS, REVIEW, DONE, BLOCKED. DONE requires acceptance evide
 | Finish responsive/keyboard/state behavior | 6 | UI-001,UI-002 | TODO | Narrow/wide layouts and focus behavior |
 | Complete integration/quality analysis | 7 | QA-001,QA-002,QA-003,SEC-001,SEC-002,SEC-003 | TODO | Recorded checks/coverage/gate |
 | Finish local setup and demonstration docs | 7 | DOC-001 | TODO | Clean environment walkthrough |
-| Release and upstream main submission | 8 | REL-001 | TODO | Candidate/tag/PR tracked; upstream merge separate |
+| Define clean upstream file/history policy | 0 | REL-002 | REVIEW | User correction; IMP-0003; policy and read-only audit added |
+| Release and clean upstream main submission | 8 | REL-001,REL-002 | TODO | Audit clean submission file/history scope; candidate/tag/PR tracked; upstream merge separate |
 | Optional enhancements | 9 | Separately scoped | TODO | Prioritize only after required release |
 
 Use requirement IDs in branches/PRs and tests where useful. Record the actual PR URL and commit evidence when available; do not invent links or mark a future check passed.

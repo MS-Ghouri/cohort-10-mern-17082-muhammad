@@ -12,7 +12,7 @@ Current work: **Phase 0, implementation submitted for verification/review**. App
 | 5 — CRUD | Create/update/delete; validation; plain-text editor; dirty warnings; failed-save draft retention; confirmed deletion | Data persists; complete CRUD and cross-user mutation checks pass |
 | 6 — Rich text/design | TipTap formats; allow-list sanitization; safe links/previews; sage/ivory components; mobile/keyboard polish | Formatting round trips safely; required UI works at narrow/wide sizes |
 | 7 — Integration/quality | End-to-end evidence; error/security review; coverage gaps; SonarQube; local setup/runbook/demo | Required checks/gate documented; clean environment demo works |
-| 8 — Release/submission | Frozen candidate; test/staging/main promotion; changelog/tag; upstream main PR | Traceable fork release and upstream PR status recorded |
+| 8 — Release/submission | Frozen candidate; test/staging/main promotion; changelog/tag; clean submission branch and upstream main PR | Traceable fork release and upstream PR status recorded |
 | 9 — Optional | Search, import/export, real-time; separately agreed prototype extras | Each addition has scoped requirements, tests, and PR |
 
 Tests, security, documentation, and the implementation log are updated during every phase. Phase 7 is whole-system verification, not the first time tests or security are implemented.

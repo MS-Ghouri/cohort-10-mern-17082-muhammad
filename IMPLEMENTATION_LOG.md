@@ -26,6 +26,16 @@ Each entry records: ID/date, phase/task IDs, branch, change and purpose, validat
 - **Limits:** PR creation is not merge/release evidence. Application tests and required CI statuses begin in Phase1. No original-repository branch has been changed.
 - **Next:** integrate the reviewed foundation into develop, then create the Phase1 scaffold branch from updated develop. PR status remains the live integration record.
 
+## IMP-0003 — 2026-12-21 — clean upstream submission policy
+
+- **Phase/tasks:** 0; REL-002.
+- **Branch/PR:** chore/phase-00-project-workflow; fork PR #1.
+- **User requirement:** keep AGENTS.md and unnecessary internal development files out of the original repository while preserving implementation records locally/in the fork.
+- **Change:** added an explicit delivery allow-list, submission guide, and read-only changed-path/history auditor. Final source is a clean submission branch from upstream/main populated from the accepted fork release; no internal development commits are merged into it. Updated contributor/agent guidance, roadmap, requirements, tracker, and README to agree.
+- **Verification:** unchanged upstream/main passed the audit with0 rejected paths; the internal development HEAD was correctly rejected with16 disallowed paths. Python source compilation passed. Documentation audit passed with17 local links,33 mapped requirements,9 ignore cases, and2 reference hashes; diff whitespace passed. VS Code launch returned successfully and a Code process was observed. The saved external roadmap was synchronized with the new clean-submission flow.
+- **Limits:** no release/submission branch or upstream PR exists yet. The audit is a scope guard, not a secret scan or application test. Delivery files still need content review and real application checks at release time.
+- **Next:** keep this policy during every phase and use it when preparing the final release. The project folder was opened on the user's PC for inspection.
+
 ## Entry template
 
 ```text

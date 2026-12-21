@@ -42,7 +42,7 @@ Promote a frozen candidate by PR through `develop → test → staging → main`
 
 Do not independently develop features on test/staging/main. Candidate fixes use a reviewed branch cut from the candidate and are merged back to develop. Keep released promotions reconciled into develop. Urgent release fixes start from main and must also reach develop.
 
-Record release tags, source commit, check evidence, and changelog. A source change requires updated candidate verification. Final submission is a cross-fork PR from fork main to upstream main, subject to maintainer rules and approval.
+Record release tags, source commit, check evidence, and changelog. A source change requires updated candidate verification. Final submission uses a clean submission/<version> branch based on upstream/main, populated only with reviewed delivery files from the accepted fork main release. Open that branch’s PR to upstream/main, subject to maintainer rules and approval. Keep internal files and their commit history out, as specified in [the submission policy](docs/upstream-submission.md).
 
 ## Learning and decisions
 

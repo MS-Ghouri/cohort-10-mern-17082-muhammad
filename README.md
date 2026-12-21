@@ -24,7 +24,9 @@ The standalone prototype is a visual reference with fictional session-only data.
 
 ## Workflow
 
-`feature → develop → test → staging → fork main → pull request to original main`
+`feature → develop → test → staging → fork main → clean submission branch → pull request to original main`
+
+[Clean upstream submission policy](docs/upstream-submission.md): agent guidance, implementation logs, internal plans, prototype/reference copies, and unnecessary local files stay in the fork. Only reviewed application/delivery files reach the original repository.
 
 New features start from `develop`; shared branches receive reviewed PRs. Tests run throughout development. The original repository's maintainers decide whether to merge upstream submissions and may require a different target.
 

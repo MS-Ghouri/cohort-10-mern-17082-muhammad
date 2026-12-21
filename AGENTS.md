@@ -9,4 +9,5 @@
 - Never commit secrets, real environment files, credentials, session material, or private user notes.
 - Run checks appropriate to the change. Do not report nonexistent/skipped tests as passing. Phase 1 introduces application checks.
 - Do not force-push shared branches, bypass protection, or push directly to upstream. Publish through reviewed fork branches and cross-fork PRs.
+- Before any upstream submission, follow docs/upstream-submission.md and run scripts/audit_upstream_submission.py. Keep AGENTS.md, implementation logs, planning records, references, and prototype only in the fork. Build a clean submission/* branch from upstream/main; never merge internal development history into it. Record this preparation in the development log, not the clean submission branch.
 - Preserve unrelated user changes. Use explicit staging and inspect the staged diff before committing.
