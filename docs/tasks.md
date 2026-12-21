@@ -9,7 +9,7 @@ States: TODO, IN PROGRESS, REVIEW, DONE, BLOCKED. DONE requires acceptance evide
 | Add scope, roadmap, tracker, implementation records | 0 | WF-003 | REVIEW | This branch; IMP-0001 |
 | Add contribution/review/templates/file conventions | 0 | WF-004 | REVIEW | This branch; no app CI claimed |
 | Preserve architecture and label prototype scope | 0 | WF-005 | REVIEW | docs/reference and docs/design |
-| Publish workflow branch and open PR | 0 | WF-006 | IN PROGRESS | Record fork PR after publication |
+| Publish workflow branch and open PR | 0 | WF-006 | DONE | [PR #1](https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad/pull/1) targets fork develop; foundation commit1e44e9e |
 | Configure and verify shared-branch protections | 0 | WF-007 | DONE | GitHub API read-back confirmed PR requirement, admin enforcement, conversation resolution, no force/deletion on all four branches; future required checks remain QA-002 |
 | Scaffold TypeScript apps/toolchain and CI | 1 | APP-001,QA-001,QA-002 | TODO | Meaningful initial behavior checks; no empty pass placeholders |
 | Add logging/errors/config/shutdown | 1 | OPS-001,SEC-003 | TODO | Redacted logs and error response checks |
