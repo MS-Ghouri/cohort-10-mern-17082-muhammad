@@ -1,0 +1,26 @@
+import { createApp } from './app.js';
+import { loadConfig } from './config/env.js';
+import { createLogger } from './config/logger.js';
+import { createShutdown } from './lifecycle.js';
+
+const config = loadConfig(process.env);
+const logger = createLogger(config);
+const app = createApp({ config, logger });
+const server = app.listen(config.PORT, '127.0.0.1', () => {
+  logger.info({ port: config.PORT }, 'Notes API listening');
+});
+const shutdown = createShutdown(server, logger);
+process.once('SIGINT', () => shutdown('SIGINT'));
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('unhandledRejection', () => {
+  logger.fatal('Unhandled rejection');
+  shutdown('unhandledRejection', 1);
+});
+process.once('uncaughtException', () => {
+  logger.fatal('Uncaught exception');
+  shutdown('uncaughtException', 1);
+});
+server.once('error', () => {
+  logger.fatal('HTTP server failed to listen');
+  process.exitCode = 1;
+});

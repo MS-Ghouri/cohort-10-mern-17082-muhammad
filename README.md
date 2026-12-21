@@ -2,7 +2,7 @@
 
 Cohort 10 assignment for Muhammad Shayan Ghouri. A private, rich-text notes web application with a warm ivory and sage interface.
 
-**Current stage:** Phase 0 repository/workflow foundation. Application code starts in Phase 1; no application start command exists yet.
+**Current stage:** Phase0 reviewed and merged into develop; Phase1 adds the runnable React/Express TypeScript foundation. Authentication and persistent notes are later phases.
 
 ## Start here
 
@@ -32,6 +32,20 @@ New features start from `develop`; shared branches receive reviewed PRs. Tests r
 
 ## Running and checks
 
-There is no frontend/backend implementation or package manifest yet. Phase 1 will establish runnable scripts and continuous integration. Phase 0 validation covers repository configuration, documentation links, tracked file scope, and whitespace; it is not application test evidence.
+Use Node26.13.1 / npm11.20.0, then run from this root:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173. The development preview checks the actual API on127.0.0.1:5000 through the frontend proxy. No database is needed yet. Stop with Ctrl+C. PowerShell users can use npm.cmd if npm.ps1 is blocked by execution policy.
+
+```sh
+npm run check
+npm audit
+```
+
+The combined check runs lint, formatting, strict typing, backend/frontend tests with coverage, and builds. [Setup](docs/setup.md) and [testing details](docs/testing.md) explain the commands, environment, and current boundaries. /api/health is liveness only; database readiness arrives in Phase2.
 
 No real passwords, tokens, cookies, or environment files belong in Git. Use fictional development/test data.

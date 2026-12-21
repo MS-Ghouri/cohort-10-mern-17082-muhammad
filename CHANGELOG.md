@@ -10,4 +10,10 @@
 
 - Clean upstream delivery policy and a read-only file/history audit to keep agent guidance and internal records in the fork.
 
-No application release has been produced yet.
+### Phase1 foundation
+
+- Runnable React/Express TypeScript workspaces, validated environment, safe HTTP logging/errors, request IDs, and shutdown.
+- Live connection preview, behavior tests/coverage, lint/format/type/build commands, and pinned CI workflow.
+- Setup/testing documentation and implementation/decision records.
+
+No application release has been produced yet; database, authentication, and notes follow in later phases.
