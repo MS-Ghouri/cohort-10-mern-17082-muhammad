@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current work: **Phase1 runnable foundation, implementation and verification in progress**. Phase0 PR#1 merged into develop at efbd20585d7842f749a0bd7d3d8289b6b031b3c8. The task tracker and implementation log record evidence; a phase is complete only when its exit criteria are met.
+Current work: **Phase1 runnable foundation implemented, verified locally and in CI, PR#2 awaiting review**. Phase0 PR#1 merged into develop at efbd20585d7842f749a0bd7d3d8289b6b031b3c8. The task tracker and implementation log record evidence; a phase is complete only when its exit criteria are met.
 
 | Phase | Deliverables | Exit criteria |
 |---|---|---|

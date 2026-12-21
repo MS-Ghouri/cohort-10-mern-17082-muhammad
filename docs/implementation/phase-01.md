@@ -43,9 +43,14 @@ A strengthened invalid-origin test found that a URL refinement could throw Inval
 
 Dependency inspection found vulnerable glob/minimatch ranges in development test tooling. Explicit patched overrides were applied, then a clean install, both behavior suites, and builds were verified. No audit force-fix or unrecorded breaking package replacement was used. Remove these overrides once parent dependency ranges are patched and reverify.
 
-## Pending publication evidence
+## Publication and remote validation
 
-The Phase1 PR URL, GitHub CI run/result, required quality-check enforcement, and final publication commit are appended after they exist. Local success must not be presented as a completed remote CI run.
+- Foundation commit:38841c818a97223ab995b56029ff9fbfd8694342; [Phase1 PR#2](https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad/pull/2) targets fork develop. It remains open for review; Phase1 has not been merged or promoted.
+- [GitHub CI run50860411842](https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad/actions/runs/50860411842) completed successfully for the foundation. Its quality job passed checkout, Node setup, locked install, lint, formatting, type check, coverage tests, and builds on Linux.
+- Verified the successful quality check belongs to GitHub Actions app15368, then configured required quality with strict up-to-date checks on fork main/develop/test/staging. API read-back returned200 with the expected context/app/strict settings. Existing PR/admin/conversation/force-push/deletion safeguards were retained.
+- Compiled backend production-mode smoke passed on an isolated temporary port:200 health envelope and request ID, without a database-readiness claim. The development API/frontend remain separately running for preview.
+- Project-only documentation audit passed22 links,33 mapped requirements,9 ignore cases and source-reference integrity (prototype normalized for Git line endings; PDF compared byte-for-byte). Staged whitespace passed before the foundation commit.
+- This publication-evidence update is documented in IMP-0006. The live PR/checks remain the source for the newest documentation commit's rerun status, avoiding a self-referential evidence-commit loop.
 
 ## Boundaries
 

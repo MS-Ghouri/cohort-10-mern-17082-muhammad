@@ -54,6 +54,16 @@ Each entry records: ID/date, phase/task IDs, branch, change and purpose, validat
 - **Boundaries:** no MySQL/auth/notes CRUD/TipTap/SonarQube yet. Health reports HTTP liveness only. Current JSON transport limit must be reconciled with the later character-based note limit. Required CI status enforcement follows the first successful GitHub run.
 - **Next:** finish validation, publish a focused Phase1 PR against fork develop, and preserve clean upstream-submission policy.
 
+## IMP-0006 — 2026-12-21 — Phase1 CI and publication evidence
+
+- **Phase/tasks:** 1; APP-001, OPS-001, QA-002 foundation.
+- **Branch/PR:** chore/phase-01-typescript-scaffold; [PR#2](https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad/pull/2) targeting fork develop.
+- **Foundation commit:**38841c818a97223ab995b56029ff9fbfd8694342.
+- **Change:** recorded actual publication and Linux CI evidence, setup/verification status, and required quality-check enforcement. The fork's four shared branches now require GitHub Actions quality with strict up-to-date checks; existing protections remain in place.
+- **Verification:** [run50860411842](https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad/actions/runs/50860411842) passed every quality step. API read-back confirmed quality/app15368/strict on all four branches. Compiled API production-start smoke passed separately; project docs/requirements/ignore/reference and whitespace checks passed.
+- **Limits:** Phase1 PR remains open for review. Required checks expand with future features; this is not SonarQube or complete application acceptance. Database/auth/notes are still later phases. The newest evidence-only commit reruns CI and is tracked on the linked PR.
+- **Next:** review Phase1 before merging; Phase2 implements MySQL and contracts on a new feature branch after integration.
+
 ## Entry template
 
 ```text
