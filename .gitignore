@@ -1,0 +1,29 @@
+# Dependencies and generated output
+node_modules/
+dist/
+build/
+coverage/
+.nyc_output/
+.sonar/
+.scannerwork/
+*.tsbuildinfo
+
+# Runtime configuration: commit safe examples only
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.log
+logs/
+
+# Local data and editor/OS output
+*.local
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+tmp/
+temp/
+.playwright-mcp/
+test-results/
+playwright-report/
