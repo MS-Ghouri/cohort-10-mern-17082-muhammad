@@ -1,6 +1,7 @@
 export interface HealthStatus {
   service: 'notes-api';
   status: 'ok';
+  db: 'up';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -16,9 +17,10 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthStatus> {
     payload.status !== 'success' ||
     !isRecord(payload.data) ||
     payload.data.service !== 'notes-api' ||
-    payload.data.status !== 'ok'
+    payload.data.status !== 'ok' ||
+    payload.data.db !== 'up'
   ) {
     throw new Error('Unexpected service response');
   }
-  return { service: 'notes-api', status: 'ok' };
+  return { service: 'notes-api', status: 'ok', db: 'up' };
 }

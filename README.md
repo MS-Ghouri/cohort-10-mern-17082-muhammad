@@ -4,7 +4,7 @@
 
 Cohort 10 assignment for Muhammad Shayan Ghouri. A private, rich-text notes web application with a warm ivory and sage interface.
 
-**Current stage:** Phase0 reviewed and merged into develop; Phase1 adds the runnable React/Express TypeScript foundation. Authentication and persistent notes are later phases.
+**Current stage** · Phase 1 merged into develop. Phase 2 adds MySQL storage, API contracts and readiness. Login and note screens are still planned.
 
 ## Start here
 
@@ -18,7 +18,7 @@ Cohort 10 assignment for Muhammad Shayan Ghouri. A private, rich-text notes web 
 
 ## Intended application
 
-TypeScript frontend and backend, React, Express, MySQL, Zod, TipTap, Pino, Mocha/Chai, Jest, and SonarQube, following the supplied design. Actual dependency versions and commands will be pinned and documented when the projects are scaffolded.
+TypeScript frontend and backend, React, Express, MySQL, Zod, TipTap, Pino, Mocha/Chai, Jest, and SonarQube, following the supplied design. See the workspace manifests and lockfile for pinned dependencies.
 
 Required scope: registration/login/logout, profile, private paginated notes, create/read/update/delete, rich text, validation, loading/error/empty states, responsive UI, logging, automated checks, and documented local setup.
 
@@ -34,20 +34,23 @@ New features start from `develop`; shared branches receive reviewed PRs. Tests r
 
 ## Running and checks
 
-Use Node26.13.1 / npm11.20.0, then run from this root:
+Start Docker Desktop and use Node 26.13.1 with npm 11.20.0 from this root.
 
 ```sh
 npm ci
+npm run db:init
+npm run db:up
+npm run db:migrate
 npm run dev
 ```
 
-Open http://localhost:5173. The development preview checks the actual API on127.0.0.1:5000 through the frontend proxy. No database is needed yet. Stop with Ctrl+C. PowerShell users can use npm.cmd if npm.ps1 is blocked by execution policy.
+Open http://localhost:5173. The development preview checks the actual API on 127.0.0.1:5000 through the frontend proxy, including database readiness. Stop with Ctrl+C. PowerShell users can use npm.cmd if npm.ps1 is blocked by execution policy.
 
 ```sh
 npm run check
 npm audit
 ```
 
-The combined check runs lint, formatting, strict typing, backend/frontend tests with coverage, and builds. [Setup](docs/setup.md) and [testing details](docs/testing.md) explain the commands, environment, and current boundaries. /api/health is liveness only; database readiness arrives in Phase2.
+The combined check runs lint, formatting, strict typing, backend/frontend tests with coverage, and builds. [Setup](docs/setup.md) and [testing details](docs/testing.md) explain the commands, environment, and current boundaries. Use /api/live for liveness, /api/health for readiness and /api/docs/ for local API documentation.
 
 No real passwords, tokens, cookies, or environment files belong in Git. Use fictional development/test data.

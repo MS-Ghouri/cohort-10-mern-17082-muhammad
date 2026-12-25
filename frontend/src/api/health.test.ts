@@ -15,10 +15,14 @@ describe('health API client', () => {
   }
   it('uses the same-origin API path and forwards cancellation', async () => {
     mockFetch.mockResolvedValue(
-      response({ status: 'success', data: { service: 'notes-api', status: 'ok' } }),
+      response({ status: 'success', data: { service: 'notes-api', status: 'ok', db: 'up' } }),
     );
     const signal = new AbortController().signal;
-    await expect(getHealth(signal)).resolves.toEqual({ service: 'notes-api', status: 'ok' });
+    await expect(getHealth(signal)).resolves.toEqual({
+      service: 'notes-api',
+      status: 'ok',
+      db: 'up',
+    });
     expect(mockFetch).toHaveBeenCalledWith('/api/health', { signal });
   });
   it('rejects unsuccessful HTTP responses', async () => {
@@ -29,6 +33,7 @@ describe('health API client', () => {
     null,
     {},
     { status: 'success', data: {} },
+    { status: 'success', data: { service: 'notes-api', status: 'ok' } },
     { status: 'success', data: { service: 'other', status: 'ok' } },
   ])('rejects invalid response %j', async (body) => {
     mockFetch.mockResolvedValue(response(body));

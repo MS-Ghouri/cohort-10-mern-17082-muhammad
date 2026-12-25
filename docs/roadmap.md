@@ -1,6 +1,6 @@
 # Development roadmap
 
-Current work: **Phase1 runnable foundation implemented, verified locally and in CI, PR#2 awaiting review**. Phase0 PR#1 merged into develop at efbd20585d7842f749a0bd7d3d8289b6b031b3c8. The task tracker and implementation log record evidence; a phase is complete only when its exit criteria are met.
+Phase 1 merged into develop in PR #2 at 700e1cb. Phase 2 is on feat/phase-02-mysql-contracts for review. Refer to the task tracker and implementation log for evidence.
 
 | Phase | Deliverables | Exit criteria |
 |---|---|---|
@@ -19,6 +19,6 @@ Tests, security, documentation, and the implementation log are updated during ev
 
 Use small PRs within phases. Keep test/staging candidates frozen while develop receives later work. Actual environments require isolated configuration/data; branch names alone create neither deployment nor data isolation.
 
-The reference PDF states a 25 December 2026 deadline. Reassess capacity against that date before promising optional features; do not mark its earlier calendar milestones complete without evidence.
+## Delivery target
 
-Next phase branch example: `chore/phase-01-typescript-scaffold`, created from develop after the Phase 0 foundation is integrated.
+The latest user request supersedes the PDF schedule. Target a working app by Monday 28 December 2026 and finish before 5 January 2027. Prioritize authentication, private CRUD, rich text and required quality checks. Keep optional search, import/export and real-time work separate. These dates are targets, not release evidence. Resume full lessons after the application is ready.

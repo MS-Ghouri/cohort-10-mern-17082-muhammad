@@ -6,5 +6,5 @@
     "types": ["node", "mocha"],
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "database/**/*.ts"]
 }

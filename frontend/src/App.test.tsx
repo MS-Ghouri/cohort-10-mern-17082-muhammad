@@ -8,7 +8,7 @@ const health = jest.mocked(getHealth);
 describe('workspace connection', () => {
   beforeEach(() => health.mockReset());
   it('shows loading then the actual healthy connection result', async () => {
-    health.mockResolvedValue({ service: 'notes-api', status: 'ok' });
+    health.mockResolvedValue({ service: 'notes-api', status: 'ok', db: 'up' });
     render(<App />);
     expect(screen.getByRole('status')).toHaveTextContent('Checking connection');
     expect(screen.getByRole('button')).toBeDisabled();
@@ -18,7 +18,7 @@ describe('workspace connection', () => {
   it('shows failure and lets the user retry successfully', async () => {
     health
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ service: 'notes-api', status: 'ok' });
+      .mockResolvedValueOnce({ service: 'notes-api', status: 'ok', db: 'up' });
     render(<App />);
     expect(await screen.findByText(/we couldn’t connect/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));

@@ -1,6 +1,6 @@
 # First-release requirements
 
-Source: [architecture reference](reference/Notes-App-Architecture.pdf). These IDs support task/PR/test traceability. The original assignment brief is not included separately; resolve any conflict with it before changing scope.
+Source: [architecture reference](reference/Notes-App-Architecture.pdf). These IDs support task/PR/test traceability. The user also supplied the assignment brief in chat. The separate profile screen is optional there and remains planned. Logout is required.
 
 | ID | Acceptance criteria | Phase |
 |---|---|---|
@@ -15,7 +15,7 @@ Source: [architecture reference](reference/Notes-App-Architecture.pdf). These ID
 | OPS-001 | Pino structured logs, request IDs, appropriate levels, redaction, central errors, generic 500s, graceful shutdown | 1,7 |
 | DATA-001 | MySQL 8 users/notes schema, unique email, ownership FK/cascade, timestamps/indexes, migrations, pool, readiness | 2 |
 | API-001 | Typed request/response contracts, Zod validation, consistent envelopes, UTC timestamps, OpenAPI | 2–6 |
-| AUTH-001 | Register name 2–100, valid normalized email <=255, password min 8 with letter/number; reconcile specified max72 with bcrypt byte limit; duplicate handling; hash never returned | 3 |
+| AUTH-001 | Register name 2–100, valid normalized email <=255, password min 8 with letter/number; max 72 UTF-8 bytes for bcrypt; duplicate handling; hash never returned | 3 |
 | AUTH-002 | Login with generic invalid-credential error; cookie JWT lifetime one day; httpOnly/SameSite; production Secure; rate limit | 3 |
 | AUTH-003 | Logout clears session/client data; protected routes/endpoints; session restoration and expiry behavior | 3 |
 | PROFILE-001 | Current user's name/email/member-since/note count and logout shown without sensitive fields | 3 |

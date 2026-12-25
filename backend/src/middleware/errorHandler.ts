@@ -1,3 +1,5 @@
+import { ValidationError } from '../errors/ValidationError.js';
+import type { ApiError } from '../types/api.js';
 import type { ErrorRequestHandler } from 'express';
 import type { Logger } from 'pino';
 import { AppError } from '../errors/AppError.js';
@@ -39,6 +41,8 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
         'Request failed unexpectedly',
       );
     } else logger.warn(context, message);
-    res.status(status).json({ status: 'error', message });
+    const body: ApiError = { status: 'error', message };
+    if (error instanceof ValidationError) body.errors = error.errors;
+    res.status(status).json(body);
   };
 }

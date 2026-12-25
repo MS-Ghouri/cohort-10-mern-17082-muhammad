@@ -26,13 +26,21 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Prepare temporary MySQL test database
+        run: |
+          npm run db:init
+          docker compose --env-file backend/.env up -d --wait mysql-test
       - name: Lint
         run: npm run lint
       - name: Check formatting
         run: npm run format:check
       - name: Type check
         run: npm run typecheck
-      - name: Test with coverage
+      - name: Test with coverage including MySQL migrations and ownership
         run: npm run test:coverage
       - name: Build
         run: npm run build
+      - name: Stop temporary database
+        if: always()
+        run: |
+          if [ -f backend/.env ]; then docker compose --env-file backend/.env down; fi

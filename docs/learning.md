@@ -23,3 +23,27 @@ After each phase add a short explanation of the important concepts, one worked e
 - A test should fail if its promised behavior breaks: configuration rejection, draft UI connection states, HTTP failures, and cancellation are checked explicitly.
 - A lockfile fixes versions; npm ci proves the saved dependency graph installs. Explicit transitive overrides need full compatibility checks rather than a blind force fix.
 - Database liveness/readiness and authentication are separate concepts. Phase1 reports only what it can verify: this HTTP service responds.
+
+
+## Revision queue for after delivery
+
+Keep implementation updates short during the build. Resume hands-on lessons in this order.
+
+1. Git and PowerShell recap, paths, staging, branching, PRs, merging and conflict practice.
+2. npm workspaces, manifests, lockfile and dependencies.
+3. JavaScript and strict TypeScript, including Promises and async functions.
+4. React components, props, state, effects and the API client.
+5. Express, ports, HTTP methods, JSON, status codes and request flow.
+6. Configuration, CORS, Helmet, Zod and middleware.
+7. Pino, request IDs, exception handling and shutdown.
+8. Mocha, Chai, Sinon, Supertest and isolated integration tests.
+9. Jest and React Testing Library.
+10. ESLint, Prettier, GitHub Actions and a later SonarQube walkthrough.
+11. Read the implementation together and practice explaining decisions in review.
+
+## Phase 2 revision
+
+- MySQL stores rows. SQL expresses queries. A migration creates or updates tables in a repeatable order. Knex tracks which migrations have already run.
+- A foreign key links notes.user_id to users.id. For example, Sara asking for Ali's note must get no row. Check the owner in each query, even for edits and deletes.
+- Trace the pool, placeholders, timestamps, indexes, pagination, Docker volumes and test isolation. Compare /api/live with /api/health, then trace invalid bodies through Zod to a 400 response.
+- During setup, a running container could still reject connections. Waiting for a health check and replaying migrations verified readiness. Practice this with the disposable test service.
