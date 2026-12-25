@@ -13,10 +13,10 @@ States: TODO, IN PROGRESS, REVIEW, DONE, BLOCKED. DONE requires acceptance evide
 | Configure and verify shared-branch protections | 0 | WF-007 | DONE | GitHub API read-back confirmed PR requirement, admin enforcement, conversation resolution, no force/deletion on all four branches; future required checks remain QA-002 |
 | Scaffold TypeScript apps/toolchain and CI | 1 | APP-001,QA-001,QA-002 | DONE | [PR#2](https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad/pull/2); clean install/local checks32 tests; Linux CI quality passed; required check enforced; see phase-01.md |
 | Add logging/errors/config/shutdown | 1 | OPS-001,SEC-003 | DONE | Config/log privacy/error/shutdown behavior checks pass; see phase-01.md |
-| Create DB service/migrations/pool/test isolation | 2 | DATA-001,QA-001 | REVIEW | IMP-0009, migrations replayed, four real MySQL tests, readiness and ownership checks |
-| Define OpenAPI/Zod/contracts | 2 | API-001 | REVIEW | IMP-0009, OpenAPI 3.1, Swagger UI, Zod, typed envelopes and validation tests. Auth and note endpoints remain planned |
-| Implement registration/login and auth screens | 3 | AUTH-001,AUTH-002,SEC-003,UI-001,UI-002 | TODO | Include invalid/duplicate/rate-limit behavior |
-| Implement session/logout/profile/protected routing | 3 | AUTH-003,PROFILE-001,SEC-001 | TODO | Refresh, expiry, logout, and privacy checks |
+| Create DB service/migrations/pool/test isolation | 2 | DATA-001,QA-001 | DONE | PR #3 merged at ea2b5b0. IMP-0009, migrations replayed, four real MySQL tests, readiness and ownership checks |
+| Define OpenAPI/Zod/contracts | 2 | API-001 | DONE | PR #3 merged at ea2b5b0. IMP-0009, OpenAPI 3.1, Swagger UI, Zod, typed envelopes and validation tests. Account endpoints follow in Phase 3. Notes remain planned |
+| Implement registration/login and auth screens | 3 | AUTH-001,AUTH-002,SEC-003,UI-001,UI-002 | REVIEW | IMP-0011, validated forms, bcrypt, cookie sessions, generic login errors, duplicate and request-limit tests |
+| Implement session/logout/profile/protected routing | 3 | AUTH-003,PROFILE-001,SEC-001 | REVIEW | IMP-0011, protected dashboard and profile, restore, expiry, logout and reuse checks |
 | Implement private paginated read/dashboard | 4 | NOTE-001,NOTE-002,UI-001,UI-002,SEC-001 | TODO | Include cross-user404 and page limits |
 | Implement create/edit/save/cancel | 5 | NOTE-003,NOTE-004,EDIT-001 | TODO | Persistence, validation, failed-save drafts |
 | Implement confirmed permanent deletion | 5 | NOTE-005,SEC-001 | TODO | Ownership and pagination refresh |

@@ -1,9 +1,11 @@
 openapi: 3.1.0
 info:
   title: Notesify API
-  version: 0.2.0
+  version: 0.3.0
   description: |
-    Health checks are available now. Auth, profile and note operations are planned.
+    Health, registration, login, logout and profile are available. Notes are planned.
+    Auth writes require an allowed browser Origin and the X-Notesify header.
+    The server limits login and registration attempts per IP for 15 minutes.
     Use UTC timestamps. Only the authenticated owner can access a note.
 servers:
   - url: /api
@@ -33,7 +35,9 @@ paths:
         '503': { $ref: '#/components/responses/Failure' }
   /auth/register:
     post:
-      summary: Register and start a session (planned)
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+      summary: Register and start a session
       security: []
       requestBody:
         required: true
@@ -41,13 +45,18 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/Register' }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
         '201': { $ref: '#/components/responses/Session' }
         '400': { $ref: '#/components/responses/Failure' }
         '409': { $ref: '#/components/responses/Failure' }
         '429': { $ref: '#/components/responses/Failure' }
   /auth/login:
     post:
-      summary: Start a session (planned)
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+      summary: Start a session
       security: []
       requestBody:
         required: true
@@ -55,14 +64,27 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/Login' }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
         '200': { $ref: '#/components/responses/Session' }
         '400': { $ref: '#/components/responses/Failure' }
         '401': { $ref: '#/components/responses/Failure' }
         '429': { $ref: '#/components/responses/Failure' }
   /auth/logout:
     post:
-      summary: Clear the session cookie (planned)
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+      summary: Revoke this session and clear the cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, example: {} }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
         '200':
           description: Session cleared
           content:
@@ -76,7 +98,7 @@ paths:
         '401': { $ref: '#/components/responses/Failure' }
   /users/me:
     get:
-      summary: Read your profile (planned)
+      summary: Read your profile
       responses:
         '200':
           description: Profile and note count
@@ -89,9 +111,10 @@ paths:
                   status: { const: success }
                   data:
                     type: object
-                    required: [user, noteCount]
+                    required: [user, noteCount, expiresAt]
                     properties:
                       user: { $ref: '#/components/schemas/PublicUser' }
+                      expiresAt: { type: string, format: date-time }
                       noteCount: { type: integer, minimum: 0 }
         '401': { $ref: '#/components/responses/Failure' }
   /notes:
@@ -166,6 +189,12 @@ paths:
         '401': { $ref: '#/components/responses/Failure' }
         '404': { $ref: '#/components/responses/Failure' }
 components:
+  parameters:
+    Client:
+      name: X-Notesify
+      in: header
+      required: true
+      schema: { type: string, const: web }
   securitySchemes:
     session:
       type: apiKey
@@ -202,9 +231,10 @@ components:
               status: { const: success }
               data:
                 type: object
-                required: [user]
+                required: [user, expiresAt]
                 properties:
                   user: { $ref: '#/components/schemas/PublicUser' }
+                  expiresAt: { type: string, format: date-time }
     OneNote:
       description: Owned note
       content:

@@ -24,4 +24,9 @@
 
 - Added MySQL 8.4 services, ordered migrations, pooled access, owner-scoped repositories and isolated database tests.
 - Added Zod validation, OpenAPI contracts and local Swagger UI. The preview now checks MySQL via /api/health. HTTP-only monitoring moves to /api/live.
-- Login, note endpoints and release promotion remain pending.
+
+### Phase 3 accounts
+
+- Added signup, login, sign out and account details with a protected dashboard and profile.
+- Added a session migration, expiry and revocation, login throttling, request-origin validation and activity logs without credentials.
+- Added responsive ivory and sage screens, local fonts and an original landscape illustration. Note listing, editing and release promotion remain pending.

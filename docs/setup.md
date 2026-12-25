@@ -13,7 +13,7 @@ npm run dev
 ```
 
 - The install uses the root lockfile for both workspaces. Keep native install-script approvals narrowly scoped.
-- The init script generates two independent passwords and writes backend/.env only when absent. An existing file is preserved. Compare its keys with backend/.env.example and fill in both passwords if needed. Keep the real file private and backed up. Do not regenerate passwords for an existing data volume.
+- The init script generates two independent passwords and a signing key in backend/.env. Run it again for a Phase 2 checkout. It appends JWT_SECRET only if that key is absent, preserving existing credentials. Compare keys with backend/.env.example if you previously created the file by hand. Fill empty values before starting the server. Keep the real file private and backed up. Do not regenerate passwords for an existing data volume.
 - Compose reads backend/.env through the npm scripts. The initial image download and creation of the data directory can take a few minutes. Wait until both services report healthy before migrating.
 - Knex runs the ordered TypeScript migrations in backend/database/migrations. Run the same migration command after pulling new schema changes. Applied files are tracked in knex_migrations. Application queries use mysql2 with placeholders.
 - The browser at http://localhost:5173 uses the Vite proxy to reach the API on 127.0.0.1 port 5000. Use npm run dev:backend and npm run dev:frontend for separate terminals. Stop the app with Ctrl+C.
@@ -32,6 +32,7 @@ Stop the containers with `npm run db:stop`. The development volume persists. The
 
 | Setting | Purpose |
 |---|---|
+| JWT_SECRET | 64 hexadecimal digits from 32 random bytes. Keep this server-only and use a separate managed secret in production |
 | DB_HOST, DB_PORT | Development MySQL at 127.0.0.1 port 3307 |
 | DB_NAME, DB_USER | Both default to notesify for local Compose |
 | DB_PASSWORD | Local database password. MySQL creates the account on first initialization |
@@ -45,9 +46,18 @@ Use MySQL 8.4 with UTC server time. Keep the database ports distinct. If a port 
 ## Verify the service
 
 - http://127.0.0.1:5000/api/live should return 200 if Express can respond.
-- http://127.0.0.1:5000/api/health checks both migrated tables. Expect 200 with data.db equal to up. A 503 means you should check Docker status, credentials and migrations. The preview needs a successful readiness response.
+- http://127.0.0.1:5000/api/health checks the users, notes and sessions tables. Expect 200 with data.db equal to up. A 503 means you should check Docker status, credentials and migrations. The browser requires readiness before checking the current session.
 - http://127.0.0.1:5000/api/docs/ opens local Swagger UI. The machine-readable contract is at /api/openapi.json. Documentation routes are disabled in production. Operations marked planned have no HTTP handlers yet.
 - A malformed JSON body returns 400, an unknown route 404, and oversized JSON 413. The current 1 MiB transport limit must be revisited for note submission before accepting a million Unicode characters. The API generates an X-Request-Id header and omits private payloads from request logs.
+
+## Accounts
+
+Run db:init and db:migrate before restarting the API for Phase 3. Visit /signup with fictional local details. Registration creates the user and first session in one transaction. Login and registration take you to /dashboard. Open /profile for your name, email, join date and note count. Log out to revoke only the current session. Use the same hostname throughout a browser session.
+
+- Cookies use HttpOnly and SameSite=Lax with a one-day expiry. Set NODE_ENV=production and serve behind HTTPS with CLIENT_ORIGIN set to the exact frontend origin. Use a same-origin /api reverse proxy for the browser client. Development additionally accepts the documented Vite loopback origins.
+- Authentication POST requests require a trusted Origin, X-Notesify set to web, and JSON within 8 KiB. Send an empty JSON object on logout. The local Swagger page is read-only for writes.
+- Registration and login share a limit of 10 requests per IP per 15 minutes in one Node process. Before deploying multiple instances, configure a shared limiter store and verified proxy address handling. Expired sessions are rejected immediately and cleaned in batches on new logins.
+- Phase 3 adds the sessions table with a foreign key to users. Removing that table invalidates sessions and breaks readiness. Back up data and deploy a compatible backend before any rollback.
 
 ## Checks and recovery
 

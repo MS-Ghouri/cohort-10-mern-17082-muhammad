@@ -1,26 +1,15 @@
-import { existsSync } from 'node:fs';
+import { options, openTestDatabase } from './testDatabase.js';
 import { randomUUID } from 'node:crypto';
 import { expect } from 'chai';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import request from 'supertest';
 import { migrate } from '../database/migrations.js';
-import { databaseOptions, databasePool, checkDatabase } from '../src/config/database.js';
+import { checkDatabase } from '../src/config/database.js';
 import { userRepository } from '../src/repositories/users.js';
 import { noteRepository } from '../src/repositories/notes.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createLogger } from '../src/config/logger.js';
-
-if (existsSync('.env')) process.loadEnvFile('.env');
-
-// Never reuse the application database, credentials or host for integration tests.
-const options = databaseOptions({
-  DB_HOST: '127.0.0.1',
-  DB_PORT: process.env.TEST_DB_PORT ?? '3308',
-  DB_NAME: 'notesify_test',
-  DB_USER: 'notesify_test',
-  DB_PASSWORD: process.env.TEST_DB_PASSWORD,
-});
 
 describe('MySQL storage', () => {
   let db: Pool;
@@ -29,8 +18,7 @@ describe('MySQL storage', () => {
   const email = randomUUID() + '@example.org';
 
   before(async () => {
-    await migrate(options);
-    db = databasePool(options);
+    db = await openTestDatabase();
     const [rows] = await db.query<RowDataPacket[]>('SELECT DATABASE() AS db');
     expect(rows[0]?.db).to.equal('notesify_test');
     const users = userRepository(db);

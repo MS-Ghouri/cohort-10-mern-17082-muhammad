@@ -1,3 +1,5 @@
+import { accountRoutes } from './controllers/auth.js';
+import type { AuthService } from './services/auth.js';
 import { installApiDocs } from './config/apiDocs.js';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
@@ -11,11 +13,12 @@ import { createErrorHandler } from './middleware/errorHandler.js';
 
 interface AppOptions {
   config: AppConfig;
+  auth?: AuthService;
   logger: Logger;
   healthCheck: () => Promise<void>;
 }
 
-export function createApp({ config, logger, healthCheck }: AppOptions) {
+export function createApp({ config, logger, healthCheck, auth }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
   app.use(
@@ -37,7 +40,11 @@ export function createApp({ config, logger, healthCheck }: AppOptions) {
     }),
   );
   app.use(helmet());
-  app.use(cors({ origin: config.CLIENT_ORIGIN, credentials: true }));
+  const origins = [config.CLIENT_ORIGIN];
+  if (config.NODE_ENV === 'development')
+    origins.push('http://127.0.0.1:5173', 'http://127.0.0.1:4173', 'http://localhost:4173');
+  app.use(cors({ origin: origins, credentials: true }));
+  app.use('/api/auth', express.json({ limit: '8kb' }));
   app.use(express.json({ limit: '1mb' }));
 
   if (config.NODE_ENV !== 'production') installApiDocs(app);
@@ -53,6 +60,7 @@ export function createApp({ config, logger, healthCheck }: AppOptions) {
       res.status(503).json({ status: 'error', message: 'Database unavailable' });
     }
   });
+  if (auth) app.use('/api', accountRoutes(auth, origins, config.NODE_ENV === 'production', logger));
   app.use((_req, _res, next) => next(new AppError(404, 'Route not found')));
   app.use(createErrorHandler(logger));
   return app;

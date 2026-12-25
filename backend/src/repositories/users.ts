@@ -1,4 +1,4 @@
-import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { PublicUser } from '../types/api.js';
 
 export interface UserRow extends RowDataPacket {
@@ -10,7 +10,7 @@ export interface UserRow extends RowDataPacket {
   updated_at: Date;
 }
 
-export function userRepository(db: Pool) {
+export function userRepository(db: Pool | PoolConnection) {
   return {
     async create(name: string, email: string, passwordHash: string) {
       const [result] = await db.execute<ResultSetHeader>(

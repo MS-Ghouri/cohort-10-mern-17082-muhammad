@@ -1,3 +1,5 @@
+import { authService } from './services/auth.js';
+import { loadSigningKey } from './config/session.js';
 import { databaseOptions, databasePool, checkDatabase } from './config/database.js';
 import { createApp } from './app.js';
 import { loadConfig } from './config/env.js';
@@ -7,7 +9,8 @@ import { createShutdown } from './lifecycle.js';
 const config = loadConfig(process.env);
 const logger = createLogger(config);
 const pool = databasePool(databaseOptions(process.env));
-const app = createApp({ config, logger, healthCheck: () => checkDatabase(pool) });
+const auth = authService(pool, loadSigningKey(process.env));
+const app = createApp({ config, logger, auth, healthCheck: () => checkDatabase(pool) });
 const server = app.listen(config.PORT, '127.0.0.1', () => {
   logger.info({ port: config.PORT }, 'Notesify API listening');
 });

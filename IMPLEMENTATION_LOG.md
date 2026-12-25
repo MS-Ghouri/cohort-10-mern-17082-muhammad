@@ -88,6 +88,21 @@ Each entry records: ID/date, phase/task IDs, branch, change and purpose, validat
 - Local verification passed. Fresh migration, repeat without pending changes, test service recreation and four isolated MySQL tests. npm run check passed with 36 backend and 11 frontend tests, lint, formatting, type checks and builds. Backend line coverage 98.73% and frontend 100% in the configured scope. npm audit reported zero findings. Browser preview and Swagger worked. Compiled API returned 200 when ready and 503 for an unreachable database while liveness stayed 200. Production docs returned 404.
 - Next steps are review and Phase 3 auth. Note HTTP endpoints and the editor are still planned. See docs/setup.md for recovery. No upstream submission or shared release promotion.
 
+## IMP-0010 — 2026-12-25 — Phase 2 review and merge
+
+- Reviewed [PR #3](https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad/pull/3) at c214e98 for DATA-001, API-001 and storage isolation. Checked migration ordering, SQL placeholders, user constraints, request validation, readiness and CI. No blocking finding, pending threads or independent review approvals. Keep the note transport limit and safe preview generation on the Phase 4 and 5 checklist.
+- GitHub Actions 51830068918 passed. Local npm run check passed with 36 backend and 11 frontend tests and builds. Whitespace checks passed. Merged into fork develop at ea2b5b06675ab7a57286f110d1f58256d1af8877 and created feat/phase-03-authentication from that commit.
+
+## IMP-0011 — 2026-12-25 — Account access and profile
+
+- AUTH-001 to AUTH-003, PROFILE-001, SEC-003 and UI-001/002. Phase 3 branch feat/phase-03-authentication targets fork develop.
+- Signup stores a bcrypt hash with cost 11 and creates the first session atomically. Login returns one generic credentials error. Added a 24-hour signed HttpOnly cookie and a MySQL session row to enable revocation. Logout removes the row and cookie. The startup helper adds a random signing key without replacing existing local database credentials.
+- Authentication writes require an allowed origin, a custom header and JSON with an 8 KiB limit. A shared per-process limiter caps registration and login at ten requests per IP in 15 minutes. Pino records user IDs and actions. See docs/setup.md for deployment limits and migration recovery.
+- Added React routes for login, signup, a protected dashboard shell, profile, expiry and unknown routes. Added an original landscape, local fonts and mobile styling. Updated OpenAPI and the revision queue. Selected the patched React Router 7 release after the v6 dependency audit raised findings.
+- Verified migration 003 and a repeat run, 43 backend tests including real MySQL flows and 16 frontend tests. npm run check passed lint, formatting, typing, coverage and builds. Configured line coverage was 99.14% backend and 98.05% frontend. npm audit returned zero findings. All 66 local OpenAPI references resolved.
+- Checked browser registration, a fresh profile page load, logout, login again and redirection after logout against the temporary MySQL service. Removed the single fictional test account. [Desktop login](docs/implementation/screenshots/notesify-login.png) and [mobile signup](docs/implementation/screenshots/notesify-signup.png).
+- Dashboard currently shows a count and empty state. Phase 4 will add the paginated owned-note list. No upstream changes.
+
 ## Entry template
 
 ```text
