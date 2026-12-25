@@ -4,7 +4,7 @@ import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { createLogger } from '../src/config/logger.js';
 
-function fixture(healthCheck?: () => Promise<void>) {
+function fixture(healthCheck: () => Promise<void> = async () => {}) {
   const lines: string[] = [];
   const config = loadConfig({ NODE_ENV: 'test' });
   const logger = createLogger(config, {
@@ -18,7 +18,7 @@ function fixture(healthCheck?: () => Promise<void>) {
 describe('HTTP foundation', () => {
   it('serves liveness without claiming database readiness', async () => {
     const { app } = fixture();
-    const res = await request(app).get('/api/health').expect(200);
+    const res = await request(app).get('/api/live').expect(200);
     expect(res.body).to.deep.equal({
       status: 'success',
       data: { service: 'notes-api', status: 'ok' },
@@ -38,12 +38,13 @@ describe('HTTP foundation', () => {
     const res = await request(app).get('/api/missing').expect(404);
     expect(res.body).to.deep.equal({ status: 'error', message: 'Route not found' });
   });
-  it('forwards rejected async handlers and hides internal failures', async () => {
+  it('keeps liveness available when database readiness fails', async () => {
     const { app, lines } = fixture(async () => {
       throw new Error('sensitive-internal-detail');
     });
-    const res = await request(app).get('/api/health').expect(500);
-    expect(res.body).to.deep.equal({ status: 'error', message: 'Something went wrong' });
+    await request(app).get('/api/live').expect(200);
+    const res = await request(app).get('/api/health').expect(503);
+    expect(res.body).to.deep.equal({ status: 'error', message: 'Database unavailable' });
     expect(JSON.stringify(res.body)).not.to.contain('stack');
     expect(lines.join('')).not.to.contain('sensitive-internal-detail');
   });

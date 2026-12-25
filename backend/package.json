@@ -9,7 +9,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "test": "mocha --import=tsx --extension ts \"test/**/*.test.ts\"",
-    "test:coverage": "c8 npm run test"
+    "test:coverage": "c8 mocha --import=tsx --timeout 30000 \"test/**/*.test.ts\" \"test/**/*.integration.ts\"",
+    "migrate": "tsx --env-file-if-exists=.env database/migrate.ts",
+    "test:db": "mocha --import=tsx --timeout 30000 \"test/**/*.integration.ts\""
   },
   "c8": {
     "all": true,
@@ -17,19 +19,25 @@
       "src/**/*.ts"
     ],
     "exclude": [
-      "src/server.ts"
+      "src/server.ts",
+      "src/types/**"
     ],
     "reporter": [
       "text",
-      "lcov"
-    ]
+      "lcovonly"
+    ],
+    "excludeAfterRemap": true
   },
   "dependencies": {
     "cors": "2.8.6",
     "express": "5.3.0",
     "helmet": "9.0.0",
+    "knex": "3.3.0",
+    "mysql2": "3.27.0",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
+    "swagger-ui-express": "5.0.1",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -40,6 +48,7 @@
     "@types/node": "26.6.12",
     "@types/sinon": "22.0.2",
     "@types/supertest": "7.2.1",
+    "@types/swagger-ui-express": "4.1.8",
     "c8": "12.0.0",
     "chai": "6.3.0",
     "mocha": "12.0.3",

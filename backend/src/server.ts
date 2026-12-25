@@ -1,3 +1,4 @@
+import { databaseOptions, databasePool, checkDatabase } from './config/database.js';
 import { createApp } from './app.js';
 import { loadConfig } from './config/env.js';
 import { createLogger } from './config/logger.js';
@@ -5,11 +6,12 @@ import { createShutdown } from './lifecycle.js';
 
 const config = loadConfig(process.env);
 const logger = createLogger(config);
-const app = createApp({ config, logger });
+const pool = databasePool(databaseOptions(process.env));
+const app = createApp({ config, logger, healthCheck: () => checkDatabase(pool) });
 const server = app.listen(config.PORT, '127.0.0.1', () => {
   logger.info({ port: config.PORT }, 'Notesify API listening');
 });
-const shutdown = createShutdown(server, logger);
+const shutdown = createShutdown(server, logger, process.exit, 10_000, () => pool.end());
 process.once('SIGINT', () => shutdown('SIGINT'));
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('unhandledRejection', () => {

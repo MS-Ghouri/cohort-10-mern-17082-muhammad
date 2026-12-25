@@ -20,4 +20,8 @@
 - Live connection preview, behavior tests/coverage, lint/format/type/build commands, and pinned CI workflow.
 - Setup/testing documentation and implementation/decision records.
 
-No application release has been produced yet; database, authentication, and notes follow in later phases.
+### Phase 2 storage and contracts
+
+- Added MySQL 8.4 services, ordered migrations, pooled access, owner-scoped repositories and isolated database tests.
+- Added Zod validation, OpenAPI contracts and local Swagger UI. The preview now checks MySQL via /api/health. HTTP-only monitoring moves to /api/live.
+- Login, note endpoints and release promotion remain pending.

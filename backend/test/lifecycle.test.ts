@@ -30,6 +30,21 @@ describe('HTTP shutdown', () => {
     createShutdown(server, logger, exit)('fatal', 1);
     expect(exit.calledWithExactly(1)).to.equal(true);
   });
+  it('closes the database once after HTTP draining and reports close failures', async () => {
+    const server = createServer();
+    sinon.stub(server, 'close').callsFake((callback) => {
+      callback?.();
+      return server;
+    });
+    const closeDb = sinon.stub().rejects(new Error('failed'));
+    const status = await new Promise<number>((resolve) => {
+      const stop = createShutdown(server, logger, resolve, 1000, closeDb);
+      stop('SIGINT');
+      stop('SIGINT');
+    });
+    expect(status).to.equal(1);
+    expect(closeDb.calledOnce).to.equal(true);
+  });
   it('bounds shutdown time and closes remaining connections', () => {
     const clock = sinon.useFakeTimers();
     const server = createServer();

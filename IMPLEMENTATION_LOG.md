@@ -72,6 +72,22 @@ Each entry records: ID/date, phase/task IDs, branch, change and purpose, validat
 - **Verification:** workspace links/lockfile regenerated; npm run check passed (lint, format, types,22 backend +10 frontend tests, builds). npm install reported0 audit findings. Actual browser title, accessible Notesify home label, exact slogan, and Connection ready verified;390px mobile had no overflow. [Updated brand preview](docs/implementation/screenshots/notesify-brand.png). GitHub CI runs on the updated PR commit.
 - **Limits:** repository URL/folder and API response contract are unchanged; this is a branding change within the Phase1 foundation, not a new application feature or release.
 
+## IMP-0008 — 2026-12-25 — Phase 1 review and merge
+
+- APP-001, OPS-001, BRAND-001. Reviewed the PR #2 changes including configuration, HTTP behavior, logging, shutdown, preview and tests. No open review threads or independent approvals. No blocking finding for Phase 1. The JSON byte limit remains a Phase 5 decision.
+- Git diff whitespace check, local npm run check (22 backend and 10 frontend tests) and GitHub Actions run 50863642843 passed at 4c4c476. With approval, merged [PR #2](https://github.com/MS-Ghouri/cohort-10-mern-17082-muhammad/pull/2) into fork develop at 700e1cb. Fast-forwarded local develop and created feat/phase-02-mysql-contracts.
+
+## IMP-0009 — 2026-12-25 — Phase 2 database and API contracts
+
+- DATA-001, API-001, QA-001, QA-002 and SEC-001 data layer. Branch feat/phase-02-mysql-contracts targets fork develop. Deferred lessons are tracked in docs/learning.md.
+- Added pinned MySQL 8.4 Compose services. Development persists and the temporary test instance has independent credentials. Local passwords are generated into ignored backend/.env. Knex orders migrations. mysql2 runs parameterized queries through a bounded pool that closes during shutdown.
+- Added unique user emails, timestamps, user-to-note cascade, sort and full-text indexes. Each repository operation scopes notes to the owner. Tested cross-user denial at the repository layer. Phase 3 will supply the verified identity.
+- Added docs/openapi.yaml, development Swagger UI, typed responses and strict Zod schemas. Chose the endpoint table's data.note wrapper for single-note responses. Require at most 72 UTF-8 bytes for bcrypt compatibility. Optional search remains separate.
+- GET /api/live reports HTTP availability. GET /api/health verifies both tables and the UI expects db=up. Generic 503 errors keep database details private.
+- Fixed initial startup timing by waiting for Compose health, a Knex driver typing mismatch and the Windows coverage reporter's invalid virtual filename. Combined the integration and regular suites for LCOV. Pinned parse5 8.1.1 across a major version in the Jest tree after npm audit flagged the older parser. Disabled the optional Scarf postinstall.
+- Local verification passed. Fresh migration, repeat without pending changes, test service recreation and four isolated MySQL tests. npm run check passed with 36 backend and 11 frontend tests, lint, formatting, type checks and builds. Backend line coverage 98.73% and frontend 100% in the configured scope. npm audit reported zero findings. Browser preview and Swagger worked. Compiled API returned 200 when ready and 503 for an unreachable database while liveness stayed 200. Production docs returned 404.
+- Next steps are review and Phase 3 auth. Note HTTP endpoints and the editor are still planned. See docs/setup.md for recovery. No upstream submission or shared release promotion.
+
 ## Entry template
 
 ```text

@@ -1,0 +1,303 @@
+openapi: 3.1.0
+info:
+  title: Notesify API
+  version: 0.2.0
+  description: |
+    Health checks are available now. Auth, profile and note operations are planned.
+    Use UTC timestamps. Only the authenticated owner can access a note.
+servers:
+  - url: /api
+security:
+  - session: []
+paths:
+  /live:
+    get:
+      summary: Check HTTP liveness
+      security: []
+      responses:
+        '200':
+          description: HTTP service is running
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Live' }
+  /health:
+    get:
+      summary: Check the database and migrated tables
+      security: []
+      responses:
+        '200':
+          description: Database is ready
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ready' }
+        '503': { $ref: '#/components/responses/Failure' }
+  /auth/register:
+    post:
+      summary: Register and start a session (planned)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Register' }
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '429': { $ref: '#/components/responses/Failure' }
+  /auth/login:
+    post:
+      summary: Start a session (planned)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Login' }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '429': { $ref: '#/components/responses/Failure' }
+  /auth/logout:
+    post:
+      summary: Clear the session cookie (planned)
+      responses:
+        '200':
+          description: Session cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data]
+                properties:
+                  status: { const: success }
+                  data: { type: 'null' }
+        '401': { $ref: '#/components/responses/Failure' }
+  /users/me:
+    get:
+      summary: Read your profile (planned)
+      responses:
+        '200':
+          description: Profile and note count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data]
+                properties:
+                  status: { const: success }
+                  data:
+                    type: object
+                    required: [user, noteCount]
+                    properties:
+                      user: { $ref: '#/components/schemas/PublicUser' }
+                      noteCount: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Failure' }
+  /notes:
+    get:
+      summary: List your notes, latest update first (planned)
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 4294967295, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        '200':
+          description: A page of summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data, meta]
+                properties:
+                  status: { const: success }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/NoteSummary' }
+                  meta:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      limit: { type: integer, minimum: 1, maximum: 50 }
+                      total: { type: integer, minimum: 0 }
+                      totalPages: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+    post:
+      summary: Create a note (planned)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateNote' }
+      responses:
+        '201': { $ref: '#/components/responses/OneNote' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+  /notes/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      summary: Read one owned note (planned)
+      responses:
+        '200': { $ref: '#/components/responses/OneNote' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+    put:
+      summary: Edit the supplied note fields (planned)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateNote' }
+      responses:
+        '200': { $ref: '#/components/responses/OneNote' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+    delete:
+      summary: Permanently delete an owned note (planned)
+      responses:
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: token
+      description: HttpOnly, SameSite=Lax, Secure in production, expires in 24 hours.
+  responses:
+    Failure:
+      description: Request failed. Only validation failures include field errors.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, message]
+            properties:
+              status: { const: error }
+              message: { type: string }
+              errors:
+                type: array
+                items:
+                  type: object
+                  required: [field, message]
+                  properties:
+                    field: { type: string }
+                    message: { type: string }
+    Session:
+      description: Session cookie set
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, data]
+            properties:
+              status: { const: success }
+              data:
+                type: object
+                required: [user]
+                properties:
+                  user: { $ref: '#/components/schemas/PublicUser' }
+    OneNote:
+      description: Owned note
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, data]
+            properties:
+              status: { const: success }
+              data:
+                type: object
+                required: [note]
+                properties:
+                  note: { $ref: '#/components/schemas/Note' }
+  schemas:
+    Live:
+      type: object
+      required: [status, data]
+      properties:
+        status: { const: success }
+        data:
+          type: object
+          required: [service, status]
+          properties:
+            service: { const: notes-api }
+            status: { const: ok }
+    Ready:
+      allOf:
+        - { $ref: '#/components/schemas/Live' }
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [db]
+              properties:
+                db: { const: up }
+    Id: { type: integer, minimum: 1, maximum: 4294967295 }
+    Email: { type: string, format: email, maxLength: 255, description: Trimmed and stored in lowercase. }
+    Register:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100, description: Trimmed before validation. }
+        email: { $ref: '#/components/schemas/Email' }
+        password: { type: string, minLength: 8, maxLength: 72, pattern: '^(?=.*[A-Za-z])(?=.*[0-9])', description: Maximum 72 UTF-8 bytes. }
+    Login:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        password: { type: string, minLength: 1, maxLength: 72, description: Maximum 72 UTF-8 bytes. }
+    Title: { type: string, minLength: 1, maxLength: 255, description: Trimmed before validation. }
+    Content: { type: string, maxLength: 1000000 }
+    CreateNote:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: { $ref: '#/components/schemas/Title' }
+        content: { $ref: '#/components/schemas/Content' }
+    UpdateNote:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { $ref: '#/components/schemas/Title' }
+        content: { $ref: '#/components/schemas/Content' }
+    PublicUser:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        email: { $ref: '#/components/schemas/Email' }
+        createdAt: { type: string, format: date-time }
+    Note:
+      type: object
+      required: [id, title, content, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        title: { $ref: '#/components/schemas/Title' }
+        content: { $ref: '#/components/schemas/Content' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    NoteSummary:
+      type: object
+      required: [id, title, preview, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        title: { $ref: '#/components/schemas/Title' }
+        preview: { type: string, description: Plain text only. }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }

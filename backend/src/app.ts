@@ -1,3 +1,4 @@
+import { installApiDocs } from './config/apiDocs.js';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
@@ -11,10 +12,10 @@ import { createErrorHandler } from './middleware/errorHandler.js';
 interface AppOptions {
   config: AppConfig;
   logger: Logger;
-  healthCheck?: () => Promise<void>;
+  healthCheck: () => Promise<void>;
 }
 
-export function createApp({ config, logger, healthCheck = async () => {} }: AppOptions) {
+export function createApp({ config, logger, healthCheck }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
   app.use(
@@ -38,10 +39,19 @@ export function createApp({ config, logger, healthCheck = async () => {} }: AppO
   app.use(helmet());
   app.use(cors({ origin: config.CLIENT_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
-  app.get('/api/health', async (_req, res) => {
-    await healthCheck();
-    // Liveness only in Phase 1; database readiness is added in Phase 2.
-    res.json({ status: 'success', data: { service: 'notes-api', status: 'ok' } });
+
+  if (config.NODE_ENV !== 'production') installApiDocs(app);
+  const live = { service: 'notes-api', status: 'ok' };
+  app.get('/api/live', (_req, res) => res.json({ status: 'success', data: live }));
+  app.get('/api/health', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await healthCheck();
+      res.json({ status: 'success', data: { ...live, db: 'up' } });
+    } catch {
+      logger.warn({ requestId: req.id }, 'Database unavailable');
+      res.status(503).json({ status: 'error', message: 'Database unavailable' });
+    }
   });
   app.use((_req, _res, next) => next(new AppError(404, 'Route not found')));
   app.use(createErrorHandler(logger));
