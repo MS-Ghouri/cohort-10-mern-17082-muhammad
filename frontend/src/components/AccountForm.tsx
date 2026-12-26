@@ -110,8 +110,7 @@ export function AccountForm({ mode, onSuccess, expired }: Props) {
         <div className="story">
           <div className="kicker">your daily notes keeper</div>
           <p>
-            Your thoughts.
-            <br />
+            Your thoughts. <br />
             Your space.
             <br />
             <em>A clearer mind.</em>
