@@ -50,7 +50,10 @@ async function call(
           }
         : {}),
     });
-    if (response.status === 401 && (path === 'users/me' || path === 'auth/logout')) return null;
+    if (response.status === 401 && path === 'users/me') return null;
+    if (response.status === 401 && path === 'auth/logout') {
+      throw new AccountError('Could not confirm session revocation. Refresh and sign in again.');
+    }
     const payload: unknown = await response.json();
     if (!response.ok) {
       const error = failure.safeParse(payload);
@@ -67,13 +70,19 @@ async function call(
 }
 
 // Serialize writes to the shared cookie across tabs in supported browsers.
-async function changeSession<T>(operation: () => Promise<T>): Promise<T> {
-  if (!navigator.locks) return operation();
+async function changeSession<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const deadline = window.setTimeout(() => controller.abort(), 15000);
   try {
-    return await navigator.locks.request('notesify-session', operation);
+    if (!navigator.locks) return await operation(signal);
+    return await navigator.locks.request('notesify-session', { signal }, () => operation(signal));
   } catch (error) {
+    if (signal.aborted) throw new AccountError('Request timed out. Refresh to check your session.');
     if (error instanceof AccountError) throw error;
     throw new AccountError('Could not update the browser session. Please try again.');
+  } finally {
+    window.clearTimeout(deadline);
   }
 }
 
@@ -81,15 +90,15 @@ export function currentAccount(signal?: AbortSignal): Promise<Account | null> {
   return call('users/me', undefined, signal).then((data) => profile.nullable().parse(data));
 }
 export function signIn(mode: 'login' | 'signup', input: Credentials): Promise<SignedIn> {
-  return changeSession(() =>
-    call(mode === 'login' ? 'auth/login' : 'auth/register', input).then((data) =>
+  return changeSession((signal) =>
+    call(mode === 'login' ? 'auth/login' : 'auth/register', input, signal).then((data) =>
       session.parse(data),
     ),
   );
 }
 export function signOut(sessionId: string): Promise<void> {
-  return changeSession(() =>
-    call('auth/logout', { sessionId }).then((data) => {
+  return changeSession((signal) =>
+    call('auth/logout', { sessionId }, signal).then((data) => {
       z.null().parse(data);
     }),
   );
