@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useMatch } from 'react-router-dom';
 import { ArrowLeft, LogOut, NotebookPen } from 'lucide-react';
-import { signOut, type Account } from '../api/account';
+import { AccountError, signOut, type Account } from '../api/account';
 import { Brand } from './Brand';
 
 interface Props {
@@ -10,18 +10,20 @@ interface Props {
 }
 export function Workspace({ account, onLogout }: Props) {
   const { user, noteCount } = account;
-  const profile = useLocation().pathname === '/profile';
+  const profile = useMatch('/profile') !== null;
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState('');
   async function logout() {
     setBusy(true);
-    setFailed(false);
+    setError('');
     try {
-      await signOut();
+      await signOut(account.sessionId);
       onLogout();
-    } catch {
+    } catch (reason) {
       setBusy(false);
-      setFailed(true);
+      setError(
+        reason instanceof AccountError ? reason.message : 'Check your connection and try again.',
+      );
     }
   }
   return (
@@ -38,9 +40,9 @@ export function Workspace({ account, onLogout }: Props) {
           </button>
         </nav>
       </header>
-      {failed && (
+      {error && (
         <p role="alert" className="notice error">
-          Couldn’t log out. Check your connection and try again.
+          Couldn’t log out. {error}
         </p>
       )}
       {profile ? (

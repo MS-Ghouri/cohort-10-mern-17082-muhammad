@@ -80,8 +80,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, example: {} }
+            schema:
+              type: object
+              required: [sessionId]
+              properties:
+                sessionId: { type: string, format: uuid, description: Session from the displayed profile }
       responses:
+        '409': { description: Session changed. Refresh the profile before logging out. }
         '403': { $ref: '#/components/responses/Failure' }
         '413': { $ref: '#/components/responses/Failure' }
         '415': { $ref: '#/components/responses/Failure' }
@@ -111,10 +116,11 @@ paths:
                   status: { const: success }
                   data:
                     type: object
-                    required: [user, noteCount, expiresAt]
+                    required: [user, noteCount, expiresAt, sessionId]
                     properties:
                       user: { $ref: '#/components/schemas/PublicUser' }
                       expiresAt: { type: string, format: date-time }
+                      sessionId: { type: string, format: uuid }
                       noteCount: { type: integer, minimum: 0 }
         '401': { $ref: '#/components/responses/Failure' }
   /notes:
@@ -231,9 +237,10 @@ components:
               status: { const: success }
               data:
                 type: object
-                required: [user, expiresAt]
+                required: [user, expiresAt, sessionId]
                 properties:
                   user: { $ref: '#/components/schemas/PublicUser' }
+                  sessionId: { type: string, format: uuid }
                   expiresAt: { type: string, format: date-time }
     OneNote:
       description: Owned note
@@ -280,7 +287,7 @@ components:
       properties:
         name: { type: string, minLength: 2, maxLength: 100, description: Trimmed before validation. }
         email: { $ref: '#/components/schemas/Email' }
-        password: { type: string, minLength: 8, maxLength: 72, pattern: '^(?=.*[A-Za-z])(?=.*[0-9])', description: Maximum 72 UTF-8 bytes. }
+        password: { type: string, minLength: 8, maxLength: 72, pattern: '^(?=[\s\S]*[A-Za-z])(?=[\s\S]*[0-9])', description: Maximum 72 UTF-8 bytes. }
     Login:
       type: object
       additionalProperties: false

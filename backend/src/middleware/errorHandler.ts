@@ -20,6 +20,10 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
         status = 400;
         message = 'Invalid JSON body';
       }
+      if (error.type === 'charset.unsupported' || error.type === 'encoding.unsupported') {
+        status = 415;
+        message = 'Unsupported request encoding';
+      }
       if (error.type === 'entity.too.large') {
         status = 413;
         message = 'Request body is too large';

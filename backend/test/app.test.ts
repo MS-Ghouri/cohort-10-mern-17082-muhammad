@@ -58,6 +58,20 @@ describe('HTTP foundation', () => {
     expect(res.body.message).to.equal('Invalid JSON body');
     expect(lines.join('')).not.to.contain('private-body');
   });
+  it('returns 415 for unsupported charsets and content encodings', async () => {
+    const { app, lines } = fixture();
+    for (const headers of [
+      { 'Content-Type': 'application/json; charset=iso-8859-1' },
+      { 'Content-Type': 'application/json', 'Content-Encoding': 'unsupported' },
+    ]) {
+      await request(app)
+        .post('/api/auth/login')
+        .set(headers)
+        .send('{"password":"secret-body"}')
+        .expect(415, { status: 'error', message: 'Unsupported request encoding' });
+    }
+    expect(lines.join('')).not.to.contain('secret-body');
+  });
   it('enforces the JSON request-size boundary', async () => {
     const { app } = fixture();
     const res = await request(app)

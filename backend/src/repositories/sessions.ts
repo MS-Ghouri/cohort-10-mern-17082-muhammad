@@ -2,8 +2,10 @@ import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 
 export function sessionRepository(db: Pool | PoolConnection) {
   return {
-    async create(id: string, userId: number, expiresAt: Date) {
+    async removeExpired() {
       await db.execute('DELETE FROM sessions WHERE expires_at <= CURRENT_TIMESTAMP LIMIT 100');
+    },
+    async create(id: string, userId: number, expiresAt: Date) {
       await db.execute('INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,?)', [
         id,
         userId,

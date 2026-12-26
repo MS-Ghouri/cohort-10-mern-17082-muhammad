@@ -34,6 +34,24 @@ describe('MySQL storage', () => {
       await db.end();
     }
   });
+  it('sets UTC on each connection before application queries', async () => {
+    const first = await db.getConnection();
+    try {
+      const second = await db.getConnection();
+      try {
+        for (const connection of [first, second]) {
+          const [rows] = await connection.query<RowDataPacket[]>(
+            'SELECT @@session.time_zone AS zone',
+          );
+          expect(rows[0]?.zone).to.equal('+00:00');
+        }
+      } finally {
+        second.release();
+      }
+    } finally {
+      first.release();
+    }
+  });
   it('can rerun migrations and serve readiness with the migrated schema', async () => {
     expect(await migrate(options)).to.deep.equal([]);
     const app = createApp({

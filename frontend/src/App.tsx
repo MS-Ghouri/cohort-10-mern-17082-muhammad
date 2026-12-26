@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import { currentAccount, type Account } from './api/account';
+import { currentAccount, type Account, type SignedIn } from './api/account';
 import { AccountForm } from './components/AccountForm';
 import { Workspace } from './components/Workspace';
 import { Brand } from './components/Brand';
@@ -9,21 +9,33 @@ import { getHealth } from './api/health';
 export default function App() {
   const [account, setAccount] = useState<Account | null>();
   const [expired, setExpired] = useState(false);
+  const [pending, setPending] = useState<SignedIn | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (account !== undefined) return;
     const controller = new AbortController();
     const signal = controller.signal;
-    getHealth(signal)
+    const ready = pending ? Promise.resolve() : getHealth(signal);
+    ready
       .then(() => currentAccount(signal))
       .then((result) => {
-        if (!signal.aborted) setAccount(result);
+        if (signal.aborted) return;
+        if (
+          pending &&
+          (pending.user.id !== result?.user.id || pending.sessionId !== result.sessionId)
+        ) {
+          setFailed(true);
+          return;
+        }
+        setPending(null);
+        setAccount(result);
       })
       .catch(() => {
         if (!signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, pending, account]);
   useEffect(() => {
     if (!account) return;
     const expire = () => {
@@ -35,11 +47,15 @@ export default function App() {
       Math.max(0, Date.parse(account.expiresAt) - Date.now()),
     );
     const controller = new AbortController();
+    let verification = 0;
     const verify = () => {
+      const request = ++verification;
       const signal = controller.signal;
       currentAccount(signal)
         .then((latest) => {
-          if (!signal.aborted && latest?.user.id !== account.user.id) expire();
+          if (signal.aborted || request !== verification) return;
+          if (latest?.user.id !== account.user.id) expire();
+          else setAccount(latest);
         })
         .catch(() => {
           /* A temporary connection failure does not end a valid session. */
@@ -56,7 +72,13 @@ export default function App() {
     return (
       <main className="center">
         <Brand />
-        <h1>Can’t connect to Notesify.</h1>
+        <h1>{pending ? 'Couldn’t open your profile.' : 'Can’t connect to Notesify.'}</h1>
+        {pending && (
+          <p>
+            Sign-in completed. Retry loading your profile, or log in again if your browser session
+            changed.
+          </p>
+        )}
         <button
           className="primary"
           onClick={() => {
@@ -66,6 +88,17 @@ export default function App() {
         >
           Try again
         </button>
+        {pending && (
+          <button
+            onClick={() => {
+              setPending(null);
+              setFailed(false);
+              setAccount(null);
+            }}
+          >
+            Return to login
+          </button>
+        )}
       </main>
     );
   if (account === undefined)
@@ -86,7 +119,8 @@ export default function App() {
         expired={expired}
         onSuccess={(user) => {
           setExpired(false);
-          setAccount(user);
+          setAccount(undefined);
+          setPending(user);
         }}
       />
     );

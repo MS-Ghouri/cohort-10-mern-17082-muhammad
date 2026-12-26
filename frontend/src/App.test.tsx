@@ -10,10 +10,15 @@ const fetchApi = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>();
 const profile = {
   user: { id: 7, name: 'River Lee', email: 'river@example.org', createdAt: '2026-11-21T12:00:00Z' },
   noteCount: 4,
+  sessionId: 'a3224b3e-45f2-4343-a4d3-47e580fad9ea',
   expiresAt: new Date(Date.now() + 3600000).toISOString(),
 };
 function response(status: number, data: unknown = null, message = '') {
-  return { ok: status < 400, status, json: async () => ({ data, message }) } as Response;
+  return {
+    ok: status < 400,
+    status,
+    json: async () => ({ status: status < 400 ? 'success' : 'error', data, message }),
+  } as Response;
 }
 function open(path = '/login') {
   return render(
@@ -75,7 +80,9 @@ it('creates an account, restores the profile and logs out', async () => {
   type('Full name', ' River Lee ');
   type('Email address', profile.user.email);
   type('Password', 'Letters123');
-  fetchApi.mockResolvedValueOnce(response(201)).mockResolvedValueOnce(response(200, profile));
+  fetchApi
+    .mockResolvedValueOnce(response(201, profile))
+    .mockResolvedValueOnce(response(200, profile));
   submit();
   await screen.findByText('4 saved notes');
   expect(fetchApi).toHaveBeenCalledWith(
@@ -97,6 +104,10 @@ it('creates an account, restores the profile and logs out', async () => {
   fireEvent.click(screen.getByText('Log out'));
   await screen.findByText('Welcome back');
   expect(screen.queryByText(profile.user.email)).not.toBeInTheDocument();
+  expect(fetchApi).toHaveBeenLastCalledWith(
+    '/api/auth/logout',
+    expect.objectContaining({ body: JSON.stringify({ sessionId: profile.sessionId }) }),
+  );
 });
 it('shows a failed login, then allows a retry', async () => {
   open();
@@ -107,7 +118,7 @@ it('shows a failed login, then allows a retry', async () => {
   submit();
   expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
   fetchApi
-    .mockResolvedValueOnce(response(200))
+    .mockResolvedValueOnce(response(200, profile))
     .mockResolvedValueOnce(response(200, { ...profile, noteCount: 0 }));
   submit();
   await screen.findByText('No notes yet');
@@ -128,6 +139,51 @@ it('rechecks the session when the tab regains focus', async () => {
   await screen.findByText(profile.user.email);
   fireEvent.focus(window);
   await screen.findByText(/Your session ended/);
+});
+it('retries only the profile after a successful signup and trims pasted email whitespace', async () => {
+  open('/signup');
+  await screen.findByLabelText('Full name');
+  type('Full name', profile.user.name);
+  type('Email address', '\u00a0' + profile.user.email);
+  type('Password', 'Letters123');
+  fetchApi
+    .mockResolvedValueOnce(response(201, profile))
+    .mockRejectedValueOnce(new Error('offline'));
+  submit();
+  const retry = await screen.findByText('Try again');
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  fireEvent.click(retry);
+  await screen.findByText('4 saved notes');
+  expect(fetchApi.mock.calls.filter(([url]) => url === '/api/auth/register')).toHaveLength(1);
+});
+it('rejects an unexpected session after login', async () => {
+  open();
+  await screen.findByText('Welcome back');
+  type('Email address', profile.user.email);
+  type('Password', 'Letters123');
+  fetchApi
+    .mockResolvedValueOnce(response(200, profile))
+    .mockResolvedValueOnce(
+      response(200, { ...profile, sessionId: 'b571ce4c-5f47-4b1f-bcc9-40be28b647d4' }),
+    );
+  submit();
+  fireEvent.click(await screen.findByText('Return to login'));
+  await screen.findByText('Welcome back');
+  expect(screen.queryByText('4 saved notes')).toBeNull();
+});
+it('matches a trailing slash and refreshes the same user on focus', async () => {
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  open('/profile/');
+  await screen.findByText(profile.user.email);
+  fetchApi.mockResolvedValueOnce(
+    response(200, {
+      ...profile,
+      user: { ...profile.user, name: 'River Smith' },
+      expiresAt: new Date(Date.now() + 7200000).toISOString(),
+    }),
+  );
+  fireEvent.focus(window);
+  await screen.findByText('River Smith');
 });
 it('offers a way home for an unknown page', async () => {
   open('/missing');
