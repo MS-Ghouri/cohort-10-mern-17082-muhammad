@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase 1 merged into develop in PR #2 at 700e1cb. Phase 2 is on feat/phase-02-mysql-contracts for review. Refer to the task tracker and implementation log for evidence.
+Phase 2 merged into develop in PR #3 at ea2b5b0. Phase 3 authentication is on feat/phase-03-authentication for review. The next feature is the private paginated notes dashboard.
 
 | Phase | Deliverables | Exit criteria |
 |---|---|---|

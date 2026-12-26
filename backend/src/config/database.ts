@@ -1,4 +1,5 @@
-import { createPool, type ConnectionOptions, type Pool } from 'mysql2/promise';
+import { createPool } from 'mysql2';
+import { type ConnectionOptions, type Pool } from 'mysql2/promise';
 import { z } from 'zod';
 
 const port = z.coerce.number().int().min(1).max(65535);
@@ -32,13 +33,20 @@ export function databaseOptions(env: NodeJS.ProcessEnv) {
 }
 
 export function databasePool(options: ConnectionOptions): Pool {
-  return createPool({ ...options, connectionLimit: 10, queueLimit: 30 });
+  const pool = createPool({ ...options, connectionLimit: 10, queueLimit: 30 });
+  // mysql2 queues this before the first query on each new physical connection.
+  pool.on('connection', (connection) => {
+    connection.query("SET SESSION time_zone = '+00:00'", (error) => {
+      if (error) connection.destroy();
+    });
+  });
+  return pool.promise();
 }
 
 export async function checkDatabase(pool: Pool) {
   // An empty database can answer SELECT 1 even when migrations have not run.
   await pool.query({
-    sql: 'SELECT users.id, notes.title FROM users JOIN notes ON notes.user_id = users.id LIMIT 0',
+    sql: 'SELECT users.id, notes.title, sessions.expires_at FROM users JOIN notes ON notes.user_id = users.id JOIN sessions ON sessions.user_id = users.id LIMIT 0',
     timeout: 2500,
   });
 }

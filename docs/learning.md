@@ -47,3 +47,11 @@ Keep implementation updates short during the build. Resume hands-on lessons in t
 - A foreign key links notes.user_id to users.id. For example, Sara asking for Ali's note must get no row. Check the owner in each query, even for edits and deletes.
 - Trace the pool, placeholders, timestamps, indexes, pagination, Docker volumes and test isolation. Compare /api/live with /api/health, then trace invalid bodies through Zod to a 400 response.
 - During setup, a running container could still reject connections. Waiting for a health check and replaying migrations verified readiness. Practice this with the disposable test service.
+
+
+## Phase 3 revision after delivery
+
+- Trace a registration from the React form to the Express controller, Zod middleware, bcrypt, MySQL transaction and session cookie.
+- Compare authentication with note ownership. An authenticated user still needs an owner filter on each note query.
+- Review the 72-byte password limit, cookie flags, origin checks, rate limiting, expiry and why deleting the session row stops a copied cookie after logout.
+- Practice the same account journey in a browser and in the isolated Supertest suite. Compare an expired session with a network failure.

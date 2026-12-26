@@ -27,3 +27,10 @@ The CI workflow runs the same install/lint/format/type/test/build sequence on PR
 The development dependency tree pins glob, minimatch and parse5 through explicit root overrides to avoid the advisory findings present in upstream test-tool dependency ranges at implementation time. Keep this decision visible; remove the overrides when parent packages resolve patched versions themselves. Because these cross dependency majors, reinstall and run the complete check sequence whenever they change. The parse5 override crosses a major version for Jest/jsdom. Keep the browser-style tests green and remove it when jsdom accepts a patched version. The optional Scarf reporting postinstall script is disabled.
 
 Manual evidence and the exact last-run results live in the fork's implementation records. At release, rerun the application checks on the clean submission source: internal records must not be necessary to run or test the application.
+
+
+## Account checks
+
+The backend integration suite registers fictional users on the loopback test database. It checks duplicate emails, password hashes, session cookies, profile visibility, logout revocation, expiry, origin and header checks, request size, rate limits and production cookie flags. It removes the temporary users after each case. The browser tests cover form validation, password visibility, network retries, protected navigation, sign-in, account details, failed sign-out and expiry.
+
+For a manual check, register a fictional account, load /profile in a new page, log out and load /profile again. The second visit must land on /login. Verify that you can then log in with the same account. Notes are a count and empty state until the list feature is ready.

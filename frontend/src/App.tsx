@@ -1,87 +1,159 @@
 import { useEffect, useState } from 'react';
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { currentAccount, type Account, type SignedIn } from './api/account';
+import { AccountForm } from './components/AccountForm';
+import { Workspace } from './components/Workspace';
+import { Brand } from './components/Brand';
 import { getHealth } from './api/health';
 
-type Connection = 'loading' | 'ready' | 'error';
-
 export default function App() {
-  const [connection, setConnection] = useState<Connection>('loading');
+  const navigate = useNavigate();
+  const [account, setAccount] = useState<Account | null>();
+  const [expired, setExpired] = useState(false);
+  const [pending, setPending] = useState<SignedIn | null>(null);
+  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (account !== undefined) return;
     const controller = new AbortController();
-    void getHealth(controller.signal)
-      .then(() => {
-        if (!controller.signal.aborted) setConnection('ready');
+    const signal = controller.signal;
+    const ready = pending ? Promise.resolve() : getHealth(signal);
+    ready
+      .then(() => currentAccount(signal))
+      .then((result) => {
+        if (signal.aborted) return;
+        if (
+          pending &&
+          (pending.user.id !== result?.user.id || pending.sessionId !== result.sessionId)
+        ) {
+          setFailed(true);
+          return;
+        }
+        setPending(null);
+        setAccount(result);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setConnection('error');
+        if (!signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [attempt]);
-  function retry() {
-    setConnection('loading');
-    setAttempt((value) => value + 1);
-  }
-  return (
-    <div className="shell">
-      <header className="header">
-        <a className="brand" href="/" aria-label="Notesify home">
-          <span className="brand-mark" aria-hidden="true">
-            n
-          </span>
-          Notesify<span className="brand-dot">.</span>
-        </a>
-        <span className="preview">Development preview</span>
-      </header>
-      <main className="workspace">
-        <div className="intro">
-          <p className="eyebrow">LESS NOISE. MORE CLARITY.</p>
-          <h1>
-            A little room
-            <br />
-            to think<span>.</span>
-          </h1>
-          <p className="lede">your daily notes keeper</p>
-        </div>
-        <section className="connection-card" aria-labelledby="space-heading">
-          <div className="paper-art" aria-hidden="true">
-            <span className="paper back" />
-            <span className="paper front">
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="spark">✧</span>
-          </div>
-          <p className="eyebrow">YOUR SPACE, TAKING SHAPE</p>
-          <h2 id="space-heading">Good things start here.</h2>
-          <p className="card-copy">A calmer home for your thoughts is on its way.</p>
-          <div className={`connection ${connection}`} role="status" aria-live="polite">
-            <span className="status-dot" aria-hidden="true" />
-            {connection === 'loading'
-              ? 'Checking connection…'
-              : connection === 'ready'
-                ? 'Connection ready'
-                : 'We couldn’t connect. Please try again.'}
-          </div>
+  }, [attempt, pending, account]);
+  useEffect(() => {
+    if (!account) return;
+    const expire = () => {
+      setExpired(true);
+      setAccount(null);
+    };
+    const timeout = window.setTimeout(
+      expire,
+      Math.max(0, Date.parse(account.expiresAt) - Date.now()),
+    );
+    const controller = new AbortController();
+    let verification = 0;
+    const verify = () => {
+      const request = ++verification;
+      const signal = controller.signal;
+      currentAccount(signal)
+        .then((latest) => {
+          if (signal.aborted || request !== verification) return;
+          if (latest?.user.id !== account.user.id) expire();
+          else setAccount((current) => (current === account ? latest : current));
+        })
+        .catch(() => {
+          /* A temporary connection failure does not end a valid session. */
+        });
+    };
+    window.addEventListener('focus', verify);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+      window.removeEventListener('focus', verify);
+    };
+  }, [account]);
+  if (failed)
+    return (
+      <main className="center">
+        <Brand />
+        <h1>{pending ? 'Couldn’t open your profile.' : 'Can’t connect to Notesify.'}</h1>
+        {pending && (
+          <p>
+            Sign-in completed. Retry loading your profile, or log in again if your browser session
+            changed.
+          </p>
+        )}
+        <button
+          className="primary"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Try again
+        </button>
+        {pending && (
           <button
-            type="button"
-            className="primary"
-            disabled={connection === 'loading'}
-            onClick={retry}
+            onClick={() => {
+              navigate('/login', { replace: true });
+              setPending(null);
+              setFailed(false);
+              setAccount(null);
+            }}
           >
-            {connection === 'error'
-              ? 'Try again'
-              : connection === 'loading'
-                ? 'Checking…'
-                : 'Check again'}
-            <span aria-hidden="true">↗</span>
+            Return to login
           </button>
-        </section>
+        )}
       </main>
-      <footer>
-        <span>THOUGHTFULLY SIMPLE.</span>
-        <span>Notesify · your daily notes keeper</span>
-      </footer>
-    </div>
+    );
+  if (account === undefined)
+    return (
+      <main className="center">
+        <Brand />
+        <p role="status">Opening your space…</p>
+      </main>
+    );
+  const home = account ? '/dashboard' : '/login';
+  const form = (mode: 'login' | 'signup') =>
+    account ? (
+      <Navigate replace to="/dashboard" />
+    ) : (
+      <AccountForm
+        key={mode}
+        mode={mode}
+        expired={expired}
+        onSuccess={(user) => {
+          setExpired(false);
+          setAccount(undefined);
+          setPending(user);
+        }}
+      />
+    );
+  const workspace = account ? (
+    <Workspace
+      account={account}
+      onLogout={() => {
+        setExpired(false);
+        setAccount(null);
+      }}
+    />
+  ) : (
+    <Navigate replace to="/login" />
+  );
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate replace to={home} />} />
+      <Route path="/login" element={form('login')} />
+      <Route path="/signup" element={form('signup')} />
+      <Route path="/dashboard" element={workspace} />
+      <Route path="/profile" element={workspace} />
+      <Route
+        path="*"
+        element={
+          <main className="center">
+            <Brand />
+            <h1>Page not found.</h1>
+            <Link to={home}>Back to Notesify</Link>
+          </main>
+        }
+      />
+    </Routes>
   );
 }

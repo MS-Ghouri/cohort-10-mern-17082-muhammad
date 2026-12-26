@@ -1,35 +1,229 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import App from './App';
 import { getHealth } from './api/health';
 
 jest.mock('./api/health', () => ({ getHealth: jest.fn() }));
 const health = jest.mocked(getHealth);
+const originalFetch = globalThis.fetch;
+const fetchApi = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>();
+const profile = {
+  user: { id: 7, name: 'River Lee', email: 'river@example.org', createdAt: '2026-11-21T12:00:00Z' },
+  noteCount: 4,
+  sessionId: 'a3224b3e-45f2-4343-a4d3-47e580fad9ea',
+  expiresAt: new Date(Date.now() + 3600000).toISOString(),
+};
+function response(status: number, data: unknown = null, message = '') {
+  return {
+    ok: status < 400,
+    status,
+    json: async () => ({ status: status < 400 ? 'success' : 'error', data, message }),
+  } as Response;
+}
+function open(path = '/login') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+function submit() {
+  fireEvent.click(screen.getByRole('button', { name: /^(log in|create account)$/i }));
+}
 
-describe('workspace connection', () => {
-  beforeEach(() => health.mockReset());
-  it('shows loading then the actual healthy connection result', async () => {
-    health.mockResolvedValue({ service: 'notes-api', status: 'ok', db: 'up' });
-    render(<App />);
-    expect(screen.getByRole('status')).toHaveTextContent('Checking connection');
-    expect(screen.getByRole('button')).toBeDisabled();
-    expect(await screen.findByText('Connection ready')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /check again/i })).toBeEnabled();
+beforeEach(() => {
+  globalThis.fetch = fetchApi;
+  fetchApi.mockReset().mockResolvedValue(response(401));
+  health.mockReset().mockResolvedValue({ service: 'notes-api', status: 'ok', db: 'up' });
+});
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+it('keeps the workspace private until session restoration completes', async () => {
+  open('/profile');
+  expect(screen.getByRole('status')).toHaveTextContent('Opening your space');
+  expect(await screen.findByText('Welcome back')).toBeInTheDocument();
+  expect(screen.queryByText(profile.user.name)).not.toBeInTheDocument();
+});
+it('recovers from a failed connection and cancels checks on unmount', async () => {
+  health.mockRejectedValueOnce(new Error('offline'));
+  const view = open();
+  fireEvent.click(await screen.findByText('Try again'));
+  await screen.findByText('Welcome back');
+  expect(health).toHaveBeenCalledTimes(2);
+  view.unmount();
+  expect(health.mock.calls[1]?.[0]?.aborted).toBe(true);
+});
+it('validates signup fields and toggles password visibility', async () => {
+  open();
+  fireEvent.click(await screen.findByText('Create an account'));
+  submit();
+  expect(screen.getByLabelText('Full name')).toHaveFocus();
+  expect(screen.getAllByRole('alert')).toHaveLength(3);
+  type('Password', 'abc');
+  submit();
+  expect(screen.getByText(/Use 8 or more/)).toBeVisible();
+  type('Password', 'à'.repeat(40) + '1x');
+  submit();
+  expect(screen.getByText(/72 bytes/)).toBeVisible();
+  fireEvent.click(screen.getByLabelText('Show password'));
+  expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+  expect(fetchApi).toHaveBeenCalledTimes(1);
+});
+it('creates an account, restores the profile and logs out', async () => {
+  open('/signup');
+  await screen.findByLabelText('Full name');
+  type('Full name', ' River Lee ');
+  type('Email address', profile.user.email);
+  type('Password', 'Letters123');
+  fetchApi
+    .mockResolvedValueOnce(response(201, profile))
+    .mockResolvedValueOnce(response(200, profile));
+  submit();
+  await screen.findByText('4 saved notes');
+  expect(fetchApi).toHaveBeenCalledWith(
+    '/api/auth/register',
+    expect.objectContaining({
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: expect.objectContaining({ 'X-Notesify': 'web' }),
+      body: JSON.stringify({
+        email: profile.user.email,
+        password: 'Letters123',
+        name: 'River Lee',
+      }),
+    }),
+  );
+  fireEvent.click(screen.getByText('View my profile'));
+  expect(screen.getByText(profile.user.email)).toBeVisible();
+  fetchApi.mockResolvedValueOnce(response(200));
+  fireEvent.click(screen.getByText('Log out'));
+  await screen.findByText('Welcome back');
+  expect(screen.queryByText(profile.user.email)).not.toBeInTheDocument();
+  expect(fetchApi).toHaveBeenLastCalledWith(
+    '/api/auth/logout',
+    expect.objectContaining({ body: JSON.stringify({ sessionId: profile.sessionId }) }),
+  );
+});
+it('shows a failed login, then allows a retry', async () => {
+  open();
+  await screen.findByText('Welcome back');
+  type('Email address', profile.user.email);
+  type('Password', 'pass');
+  fetchApi.mockResolvedValueOnce(response(401, null, 'Invalid email or password'));
+  submit();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
+  fetchApi
+    .mockResolvedValueOnce(response(200, profile))
+    .mockResolvedValueOnce(response(200, { ...profile, noteCount: 0 }));
+  submit();
+  await screen.findByText('No notes yet');
+  fetchApi.mockRejectedValueOnce(new Error('offline'));
+  fireEvent.click(screen.getByText('Log out'));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t log out/);
+});
+it('clears an expired session', async () => {
+  fetchApi.mockResolvedValueOnce(
+    response(200, { ...profile, expiresAt: new Date(Date.now() - 1000).toISOString() }),
+  );
+  open('/dashboard');
+  await waitFor(() => expect(screen.getByText(/Your session ended/)).toBeVisible());
+});
+it('rechecks the session when the tab regains focus', async () => {
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  open('/profile');
+  await screen.findByText(profile.user.email);
+  fireEvent.focus(window);
+  await screen.findByText(/Your session ended/);
+});
+it('retries only the profile after a successful signup and trims pasted email whitespace', async () => {
+  open('/signup');
+  await screen.findByLabelText('Full name');
+  type('Full name', profile.user.name);
+  type('Email address', '\u00a0' + profile.user.email);
+  type('Password', 'Letters123');
+  fetchApi
+    .mockResolvedValueOnce(response(201, profile))
+    .mockRejectedValueOnce(new Error('offline'));
+  submit();
+  const retry = await screen.findByText('Try again');
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  fireEvent.click(retry);
+  await screen.findByText('4 saved notes');
+  expect(fetchApi.mock.calls.filter(([url]) => url === '/api/auth/register')).toHaveLength(1);
+});
+it('rejects an unexpected session after login', async () => {
+  open();
+  await screen.findByText('Welcome back');
+  type('Email address', profile.user.email);
+  type('Password', 'Letters123');
+  fetchApi
+    .mockResolvedValueOnce(response(200, profile))
+    .mockResolvedValueOnce(
+      response(200, { ...profile, sessionId: 'b571ce4c-5f47-4b1f-bcc9-40be28b647d4' }),
+    );
+  submit();
+  fireEvent.click(await screen.findByText('Return to login'));
+  await screen.findByText('Welcome back');
+  expect(screen.queryByText('4 saved notes')).toBeNull();
+});
+it('matches a trailing slash and refreshes the same user on focus', async () => {
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  open('/profile/');
+  await screen.findByText(profile.user.email);
+  fetchApi.mockResolvedValueOnce(
+    response(200, {
+      ...profile,
+      user: { ...profile.user, name: 'River Smith' },
+      expiresAt: new Date(Date.now() + 7200000).toISOString(),
+    }),
+  );
+  fireEvent.focus(window);
+  await screen.findByText('River Smith');
+});
+it('returns to login after signup when the profile cannot load', async () => {
+  open('/signup');
+  await screen.findByLabelText('Full name');
+  type('Full name', profile.user.name);
+  type('Email address', profile.user.email);
+  type('Password', 'Letters123');
+  fetchApi
+    .mockResolvedValueOnce(response(201, profile))
+    .mockRejectedValueOnce(new Error('offline'));
+  submit();
+  fireEvent.click(await screen.findByText('Return to login'));
+  await screen.findByText('Welcome back');
+  expect(screen.queryByLabelText('Full name')).toBeNull();
+});
+it('does not confirm logout when the browser no longer has the session', async () => {
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  open('/profile');
+  fireEvent.click(await screen.findByText('Log out'));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Could not confirm session revocation',
+  );
+});
+it('ignores a delayed profile check after logout', async () => {
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  open('/profile');
+  await screen.findByText(profile.user.email);
+  let finish!: (res: Response) => void;
+  const delayed = new Promise<Response>((resolve) => {
+    finish = resolve;
   });
-  it('shows failure and lets the user retry successfully', async () => {
-    health
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ service: 'notes-api', status: 'ok', db: 'up' });
-    render(<App />);
-    expect(await screen.findByText(/we couldn’t connect/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
-    expect(await screen.findByText('Connection ready')).toBeInTheDocument();
-    expect(health).toHaveBeenCalledTimes(2);
-  });
-  it('aborts an in-flight check when leaving the screen', () => {
-    health.mockImplementation(() => new Promise(() => {}));
-    const { unmount } = render(<App />);
-    const signal = health.mock.calls[0]?.[0];
-    unmount();
-    expect(signal?.aborted).toBe(true);
-  });
+  fetchApi.mockReturnValueOnce(delayed).mockResolvedValueOnce(response(200));
+  fireEvent.focus(window);
+  fireEvent.click(screen.getByText('Log out'));
+  await screen.findByText('Welcome back');
+  finish(response(200, profile));
+  await delayed;
+  expect(screen.queryByText(profile.user.email)).toBeNull();
+});
+it('offers a way home for an unknown page', async () => {
+  open('/missing');
+  expect(await screen.findByText(/Page not found/)).toBeVisible();
 });

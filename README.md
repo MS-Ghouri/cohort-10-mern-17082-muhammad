@@ -4,7 +4,7 @@
 
 Cohort 10 assignment for Muhammad Shayan Ghouri. A private, rich-text notes web application with a warm ivory and sage interface.
 
-**Current stage** · Phase 1 merged into develop. Phase 2 adds MySQL storage, API contracts and readiness. Login and note screens are still planned.
+**Current stage** · Phase 2 merged into develop. Phase 3 adds signup, login, logout and profile. The dashboard shows the current note count. Listing and editing notes follow in later phases.
 
 ## Start here
 
@@ -44,7 +44,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open http://localhost:5173. The development preview checks the actual API on 127.0.0.1:5000 through the frontend proxy, including database readiness. Stop with Ctrl+C. PowerShell users can use npm.cmd if npm.ps1 is blocked by execution policy.
+Open http://localhost:5173. The browser checks API readiness on 127.0.0.1 port 5000 through the frontend proxy, then restores the session or shows login. Run db:init again when upgrading from Phase 2 to add the missing local signing key. Stop with Ctrl+C. PowerShell users can use npm.cmd if npm.ps1 is blocked by execution policy.
 
 ```sh
 npm run check
