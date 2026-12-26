@@ -61,7 +61,7 @@ describe('Authenticated accounts on MySQL', () => {
     const header = String(registered.headers['set-cookie']);
     expect(header).to.include('HttpOnly').and.include('SameSite=Lax').and.include('Path=/');
     const cookie = header.split(';')[0]!;
-    const { user, expiresAt } = registered.body.data;
+    const { user, expiresAt, sessionId } = registered.body.data;
     expect(user).to.include({ name: 'River', email });
     expect(user).to.have.keys('id', 'email', 'name', 'createdAt');
     expect(Date.parse(expiresAt) - Date.now()).to.be.within(86390000, 86400000);
@@ -69,9 +69,18 @@ describe('Authenticated accounts on MySQL', () => {
     expect(row?.password_hash).to.match(/^\$2[aby]\$11\$/);
     await noteRepository(pool, user.id).create({ title: 'Journal' });
     const me = await request(server).get('/api/users/me').set('Cookie', cookie).expect(200);
-    expect(me.body.data).to.deep.equal({ user, expiresAt, noteCount: 1 });
+    expect(me.body.data).to.deep.equal({ user, sessionId, expiresAt, noteCount: 1 });
     expect(me.headers['cache-control']).to.equal('no-store');
-    const logout = await post(server, 'logout').set('Cookie', cookie).send({}).expect(200);
+    const stale = await post(server, 'logout')
+      .set('Cookie', cookie)
+      .send({ sessionId: randomUUID() })
+      .expect(409);
+    expect(stale.headers['set-cookie']).to.equal(undefined);
+    await request(server).get('/api/users/me').set('Cookie', cookie).expect(200);
+    const logout = await post(server, 'logout')
+      .set('Cookie', cookie)
+      .send({ sessionId })
+      .expect(200);
     expect(String(logout.headers['set-cookie'])).to.include('token=;');
     await request(server).get('/api/users/me').set('Cookie', cookie).expect(401);
     for (const privateValue of [cookie.slice(6), email, password, row!.password_hash]) {
@@ -121,6 +130,31 @@ describe('Authenticated accounts on MySQL', () => {
       .send({ email, password: 'private'.repeat(1500) })
       .expect(413);
     expect(result.text).not.to.include('private');
+  });
+  it('separates clients behind the production proxy and ignores extra forwarded hops', async () => {
+    const server = app(true);
+    const attempt = (address: string) =>
+      post(server, 'login').set('X-Forwarded-For', address).send({});
+    for (let i = 0; i < 10; i++) await attempt('192.0.2.1').expect(400);
+    await attempt('192.0.2.2, 192.0.2.1').expect(429);
+    await attempt('192.0.2.2').expect(400);
+    const trust = server.get('trust proxy fn') as (address: string, hop: number) => boolean;
+    expect(trust('192.0.2.3', 0)).to.equal(false);
+    expect(trust('127.0.0.1', 1)).to.equal(false);
+  });
+  it('can create independent accounts concurrently', async () => {
+    const server = app();
+    const second = randomUUID() + '@example.org';
+    try {
+      const results = await Promise.all(
+        [email, second].map((value) =>
+          post(server, 'register').send({ name: 'River', email: value, password }),
+        ),
+      );
+      expect(results.map((result) => result.status)).to.deep.equal([201, 201]);
+    } finally {
+      await pool.execute('DELETE FROM users WHERE email=?', [second]);
+    }
   });
   it('sets Secure on the production cookie', async () => {
     const result = await post(app(true), 'register')

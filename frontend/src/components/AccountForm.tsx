@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound, ShieldCheck } from 'lucide-react';
-import { AccountError, signIn, type Account } from '../api/account';
+import { AccountError, signIn, type SignedIn } from '../api/account';
 import { Brand } from './Brand';
 
 interface Props {
   mode: 'login' | 'signup';
-  onSuccess: (account: Account) => void;
+  onSuccess: (account: SignedIn) => void;
   expired: boolean;
 }
 
@@ -27,8 +27,9 @@ export function AccountForm({ mode, onSuccess, expired }: Props) {
     const issues: Record<string, string> = {};
     if (signup && (Array.from(name).length < 2 || Array.from(name).length > 100))
       issues.name = 'Enter 2 to 100 characters.';
-    if (!email || !form.querySelector<HTMLInputElement>('[name=email]')?.validity.valid)
-      issues.email = 'Enter a valid email address.';
+    const emailField = form.querySelector<HTMLInputElement>('[name=email]');
+    if (emailField) emailField.value = email;
+    if (!email || !emailField?.validity.valid) issues.email = 'Enter a valid email address.';
     if (!password) issues.password = 'Enter your password.';
     else if (
       signup &&

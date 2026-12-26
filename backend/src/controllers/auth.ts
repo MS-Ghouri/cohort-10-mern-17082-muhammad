@@ -1,3 +1,5 @@
+import { AppError } from '../errors/AppError.js';
+import type { LoginInput, RegisterInput } from '../validation/schemas.js';
 import { Router, type CookieOptions, type RequestHandler } from 'express';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
@@ -31,14 +33,18 @@ export function accountRoutes(
     next();
   });
 
-  function signIn(action: 'register' | 'login'): RequestHandler {
+  function signIn<Input extends LoginInput>(
+    action: 'register' | 'login',
+    authenticate: (input: Input) => ReturnType<AuthService['login']>,
+  ): RequestHandler {
     return async (req, res) => {
-      const { token, user, expiresAt } = await auth[action](res.locals.body);
+      const input: Input = res.locals.body;
+      const { token, user, expiresAt, sessionId } = await authenticate(input);
       res.cookie('token', token, { ...cookie, expires: new Date(expiresAt) });
       logger.info({ userId: user.id, requestId: req.id, action }, 'Signed in');
       res
         .status(action === 'register' ? 201 : 200)
-        .json({ status: 'success', data: { user, expiresAt } });
+        .json({ status: 'success', data: { user, expiresAt, sessionId } });
     };
   }
   router.post(
@@ -46,18 +52,28 @@ export function accountRoutes(
     write,
     attempts,
     validate('body', registerSchema),
-    signIn('register'),
+    signIn<RegisterInput>('register', auth.register),
   );
-  router.post('/auth/login', write, attempts, validate('body', loginSchema), signIn('login'));
+  router.post(
+    '/auth/login',
+    write,
+    attempts,
+    validate('body', loginSchema),
+    signIn<LoginInput>('login', auth.login),
+  );
   router.post('/auth/logout', write, guard, async (req, res) => {
     const session: Session = res.locals.session;
+    if (req.body?.sessionId !== session.id) {
+      throw new AppError(409, 'Your session changed. Refresh before logging out.');
+    }
     await auth.logout(session);
     res.clearCookie('token', cookie);
     logger.info({ userId: session.userId, requestId: req.id }, 'Signed out');
     res.json({ status: 'success', data: null });
   });
   router.get('/users/me', guard, async (_req, res) => {
-    const data = await auth.profile(res.locals.session);
+    const session: Session = res.locals.session;
+    const data = await auth.profile(session);
     res.json({ status: 'success', data });
   });
   return router;

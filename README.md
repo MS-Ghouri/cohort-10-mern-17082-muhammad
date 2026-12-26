@@ -25,6 +25,12 @@ Open [Notesify](http://localhost:5173). Register a test account, open your profi
 - `db:migrate` applies pending Knex migrations for users, notes and sessions. Run it after pulling schema changes. Back up existing data before migration. MySQL DDL can commit independently and the initial down migrations drop tables.
 - Stop the app with Ctrl+C and the databases with `npm run db:stop`. For the next run, start at `npm run db:up`. Keep the original database credentials with your local volume.
 
+## Recovery
+
+Before a migration, back up the database and stop other migration runners. MySQL DDL can commit before Knex records a migration. After interruption, keep the service offline and compare the actual tables with the migration files and Knex history. If they disagree, restore the verified pre-migration backup and rerun migrations. Preserve any later writes separately for reconciliation. Never mark an unverified migration complete.
+
+After a point-in-time restore, invalidate restored sessions before reopening traffic. Clear the restored sessions table, rotate the signing key across all instances and require fresh logins.
+
 ## API
 
 See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://127.0.0.1:5000/api/docs/). Routes marked planned are not available yet.
@@ -38,9 +44,9 @@ See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://
 | GET /api/users/me | Returns the signed-in user's public details, note count and session expiry |
 | POST /api/auth/logout | Revokes this session and clears its cookie |
 
-Account writes require a trusted browser Origin, the `X-Notesify` header set to `web`, and a JSON body up to 8 KiB. Send an empty JSON object on logout. Registration and login share a limit of 10 requests per IP in 15 minutes. Sessions expire after 24 hours.
+Account writes require a trusted browser Origin, the `X-Notesify` header set to `web`, and a JSON body up to 8 KiB. Send the displayed profile’s `sessionId` in the logout JSON body. This identifier alone cannot authenticate a request. Refresh on a 409 response. Registration and login share a limit of 10 requests per IP in 15 minutes. Sessions expire after 24 hours.
 
-For deployment, configure HTTPS, `NODE_ENV=production`, the exact `CLIENT_ORIGIN`, a private 32-byte hex `JWT_SECRET` and a same-origin API proxy. The local rate limiter uses process memory. Multiple instances require shared rate-limit storage and a verified proxy configuration.
+For deployment, configure HTTPS, `NODE_ENV=production`, the exact `CLIENT_ORIGIN`, a private 32-byte hex `JWT_SECRET` and a same-origin API proxy. Run one reverse proxy on loopback directly in front of Express. It must overwrite incoming forwarded headers, including `X-Forwarded-For` with the actual client IP (for nginx, `proxy_set_header X-Forwarded-For $remote_addr`). Restrict access to the backend port to the proxy. Production trusts only the first loopback hop. The local rate limiter uses process memory. Multiple instances require shared rate-limit storage and a verified proxy configuration.
 
 ## Verification
 

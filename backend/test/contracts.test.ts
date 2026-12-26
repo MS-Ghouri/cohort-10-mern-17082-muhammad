@@ -1,3 +1,4 @@
+import type { ApiError } from '../src/types/api.js';
 import { expect } from 'chai';
 import express from 'express';
 import request from 'supertest';
@@ -87,10 +88,8 @@ describe('API contracts', () => {
       .post('/example')
       .send({ name: 'Jo', email: 'wrong', password: 'SECRET' })
       .expect(400);
-    expect(res.body.errors.map((error: { field: string }) => error.field)).to.deep.equal([
-      'email',
-      'password',
-    ]);
+    const failure: ApiError = res.body;
+    expect(failure.errors?.map((error) => error.field)).to.deep.equal(['email', 'password']);
     expect(res.text).not.to.include('SECRET');
     await request(app)
       .get('/example/3?page=2')
@@ -108,7 +107,27 @@ describe('API contracts', () => {
   });
   it('serves the documented limits and response codes in development', async () => {
     const app = createApp({ logger, config: loadConfig({}), healthCheck: async () => {} });
-    const { body } = await request(app).get('/api/openapi.json').expect(200);
+    interface Spec {
+      paths: {
+        '/health': { get: { responses: Record<string, unknown> } };
+        '/notes': { get: { parameters: [unknown, { schema: { maximum: number } }] } };
+      };
+      components: {
+        schemas: {
+          Register: { properties: { password: { pattern: string } } };
+          Title: { maxLength: number };
+          Content: { maxLength: number };
+          UpdateNote: { minProperties: number };
+        };
+      };
+    }
+    const { body }: { body: Spec } = await request(app).get('/api/openapi.json').expect(200);
+    const pattern = new RegExp(body.components.schemas.Register.properties.password.pattern);
+    for (const password of ['\nAbc1234', '12345678', 'abcdefgh']) {
+      expect(pattern.test(password)).to.equal(
+        registerSchema.safeParse({ name: 'Ali', email: 'ali@example.org', password }).success,
+      );
+    }
     expect(body.paths['/health'].get.responses).to.have.keys('200', '503');
     expect(body.components.schemas.Title.maxLength).to.equal(255);
     expect(body.components.schemas.Content.maxLength).to.equal(1000000);

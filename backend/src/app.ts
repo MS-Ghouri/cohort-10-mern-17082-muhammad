@@ -21,6 +21,14 @@ interface AppOptions {
 export function createApp({ config, logger, healthCheck, auth }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
+  if (config.NODE_ENV === 'production') {
+    // The same-host proxy must overwrite X-Forwarded-For with its client address.
+    app.set(
+      'trust proxy',
+      (ip: string, hop: number) =>
+        hop === 0 && (ip === '127.0.0.1' || ip === '::ffff:127.0.0.1' || ip === '::1'),
+    );
+  }
   app.use(
     pinoHttp({
       logger,
