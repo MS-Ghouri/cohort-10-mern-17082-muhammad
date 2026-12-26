@@ -29,6 +29,8 @@ Open [Notesify](http://localhost:5173). Register a test account, open your profi
 
 Before a migration, back up the database and stop other migration runners. MySQL DDL can commit before Knex records a migration. After interruption, keep the service offline and compare the actual tables with the migration files and Knex history. If they disagree, restore the verified pre-migration backup and rerun migrations. Preserve any later writes separately for reconciliation. Never mark an unverified migration complete.
 
+If Knex still reports a locked migration table, first confirm that every migration runner has stopped and the schema matches the recorded history. Check `knex_migrations_lock` in the target database. Only for a confirmed stale lock, use Knex’s `migrate.forceFreeMigrationsLock()` on that same database, then rerun `npm run db:migrate`.
+
 After a point-in-time restore, invalidate restored sessions before reopening traffic. Clear the restored sessions table, rotate the signing key across all instances and require fresh logins.
 
 ## API

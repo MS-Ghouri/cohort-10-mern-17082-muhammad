@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { currentAccount, type Account, type SignedIn } from './api/account';
 import { AccountForm } from './components/AccountForm';
 import { Workspace } from './components/Workspace';
@@ -7,6 +7,7 @@ import { Brand } from './components/Brand';
 import { getHealth } from './api/health';
 
 export default function App() {
+  const navigate = useNavigate();
   const [account, setAccount] = useState<Account | null>();
   const [expired, setExpired] = useState(false);
   const [pending, setPending] = useState<SignedIn | null>(null);
@@ -55,7 +56,7 @@ export default function App() {
         .then((latest) => {
           if (signal.aborted || request !== verification) return;
           if (latest?.user.id !== account.user.id) expire();
-          else setAccount(latest);
+          else setAccount((current) => (current === account ? latest : current));
         })
         .catch(() => {
           /* A temporary connection failure does not end a valid session. */
@@ -91,6 +92,7 @@ export default function App() {
         {pending && (
           <button
             onClick={() => {
+              navigate('/login', { replace: true });
               setPending(null);
               setFailed(false);
               setAccount(null);
