@@ -1,7 +1,6 @@
 import { AppError } from '../errors/AppError.js';
 import type { LoginInput, RegisterInput } from '../validation/schemas.js';
 import { Router, type CookieOptions, type RequestHandler } from 'express';
-import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import type { Logger } from 'pino';
 import type { AuthService, Session } from '../services/auth.js';
@@ -26,11 +25,6 @@ export function accountRoutes(
     legacyHeaders: false,
     // Count successful signups too, so repeated account creation is bounded.
     message: { status: 'error', message: 'Too many attempts. Try again in 15 minutes.' },
-  });
-  router.use(cookieParser());
-  router.use((_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store');
-    next();
   });
 
   function signIn<Input extends LoginInput>(

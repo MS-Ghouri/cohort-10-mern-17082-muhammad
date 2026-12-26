@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
 import { getHealth } from './api/health';
@@ -18,6 +18,23 @@ function response(status: number, data: unknown = null, message = '') {
     ok: status < 400,
     status,
     json: async () => ({ status: status < 400 ? 'success' : 'error', data, message }),
+  } as Response;
+}
+function noteList(total: number) {
+  const data = Array.from({ length: total }, (_, i) => ({
+    id: i + 1,
+    title: 'Journal ' + (i + 1),
+    preview: 'First line',
+    createdAt: profile.user.createdAt,
+    updatedAt: profile.user.createdAt,
+  }));
+  return {
+    ...response(200),
+    json: async () => ({
+      status: 'success',
+      data,
+      meta: { page: 1, limit: 10, total, totalPages: Math.ceil(total / 10) },
+    }),
   } as Response;
 }
 function open(path = '/login') {
@@ -82,7 +99,8 @@ it('creates an account, restores the profile and logs out', async () => {
   type('Password', 'Letters123');
   fetchApi
     .mockResolvedValueOnce(response(201, profile))
-    .mockResolvedValueOnce(response(200, profile));
+    .mockResolvedValueOnce(response(200, profile))
+    .mockResolvedValueOnce(noteList(4));
   submit();
   await screen.findByText('4 saved notes');
   expect(fetchApi).toHaveBeenCalledWith(
@@ -98,7 +116,7 @@ it('creates an account, restores the profile and logs out', async () => {
       }),
     }),
   );
-  fireEvent.click(screen.getByText('View my profile'));
+  fireEvent.click(screen.getByRole('link', { name: 'My profile' }));
   expect(screen.getByText(profile.user.email)).toBeVisible();
   fetchApi.mockResolvedValueOnce(response(200));
   fireEvent.click(screen.getByText('Log out'));
@@ -119,7 +137,8 @@ it('shows a failed login, then allows a retry', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
   fetchApi
     .mockResolvedValueOnce(response(200, profile))
-    .mockResolvedValueOnce(response(200, { ...profile, noteCount: 0 }));
+    .mockResolvedValueOnce(response(200, { ...profile, noteCount: 0 }))
+    .mockResolvedValueOnce(noteList(0));
   submit();
   await screen.findByText('No notes yet');
   fetchApi.mockRejectedValueOnce(new Error('offline'));
@@ -151,7 +170,7 @@ it('retries only the profile after a successful signup and trims pasted email wh
     .mockRejectedValueOnce(new Error('offline'));
   submit();
   const retry = await screen.findByText('Try again');
-  fetchApi.mockResolvedValueOnce(response(200, profile));
+  fetchApi.mockResolvedValueOnce(response(200, profile)).mockResolvedValueOnce(noteList(4));
   fireEvent.click(retry);
   await screen.findByText('4 saved notes');
   expect(fetchApi.mock.calls.filter(([url]) => url === '/api/auth/register')).toHaveLength(1);
@@ -186,42 +205,62 @@ it('matches a trailing slash and refreshes the same user on focus', async () => 
   await screen.findByText('River Smith');
 });
 it('returns to login after signup when the profile cannot load', async () => {
-  open('/signup');
-  await screen.findByLabelText('Full name');
-  type('Full name', profile.user.name);
-  type('Email address', profile.user.email);
-  type('Password', 'Letters123');
-  fetchApi
-    .mockResolvedValueOnce(response(201, profile))
-    .mockRejectedValueOnce(new Error('offline'));
-  submit();
-  fireEvent.click(await screen.findByText('Return to login'));
-  await screen.findByText('Welcome back');
-  expect(screen.queryByLabelText('Full name')).toBeNull();
+  try {
+    open('/signup');
+    await screen.findByLabelText('Full name');
+    type('Full name', profile.user.name);
+    type('Email address', profile.user.email);
+    type('Password', 'Letters123');
+    fetchApi
+      .mockResolvedValueOnce(response(201, profile))
+      .mockRejectedValueOnce(new Error('offline'));
+    submit();
+    fireEvent.click(await screen.findByText('Return to login'));
+    await screen.findByText('Welcome back');
+    expect(screen.queryByLabelText('Full name')).toBeNull();
+  } catch (error) {
+    screen.debug(screen.queryByRole('main') ?? undefined);
+    throw error;
+  }
 });
 it('does not confirm logout when the browser no longer has the session', async () => {
-  fetchApi.mockResolvedValueOnce(response(200, profile));
-  open('/profile');
-  fireEvent.click(await screen.findByText('Log out'));
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Could not confirm session revocation',
-  );
+  try {
+    fetchApi.mockResolvedValueOnce(response(200, profile));
+    open('/profile');
+    fireEvent.click(await screen.findByText('Log out'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not confirm session revocation',
+    );
+  } catch (error) {
+    screen.debug(screen.queryByRole('main') ?? undefined);
+    throw error;
+  }
 });
 it('ignores a delayed profile check after logout', async () => {
-  fetchApi.mockResolvedValueOnce(response(200, profile));
-  open('/profile');
-  await screen.findByText(profile.user.email);
-  let finish!: (res: Response) => void;
-  const delayed = new Promise<Response>((resolve) => {
-    finish = resolve;
-  });
-  fetchApi.mockReturnValueOnce(delayed).mockResolvedValueOnce(response(200));
-  fireEvent.focus(window);
-  fireEvent.click(screen.getByText('Log out'));
-  await screen.findByText('Welcome back');
-  finish(response(200, profile));
-  await delayed;
-  expect(screen.queryByText(profile.user.email)).toBeNull();
+  try {
+    fetchApi.mockResolvedValueOnce(response(200, profile));
+    open('/profile');
+    await screen.findByText(profile.user.email);
+    let finish!: (res: Response) => void;
+    const delayed = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    fetchApi.mockReturnValueOnce(delayed).mockResolvedValueOnce(response(200));
+    fireEvent.focus(window);
+    fireEvent.click(screen.getByText('Log out'));
+    await screen.findByText('Welcome back');
+    // Flush the JSON read, validation and React updates from the delayed request.
+    await act(async () => {
+      finish(response(200, profile));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByText('Welcome back')).toBeVisible();
+    expect(screen.queryByText(profile.user.email)).toBeNull();
+    expect(fetchApi).toHaveBeenCalledTimes(3);
+  } catch (error) {
+    screen.debug(screen.queryByRole('main') ?? undefined);
+    throw error;
+  }
 });
 it('offers a way home for an unknown page', async () => {
   open('/missing');
