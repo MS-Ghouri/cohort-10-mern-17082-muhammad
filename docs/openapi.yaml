@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Notesify API
-  version: 0.3.0
+  version: 0.4.0
   description: |
-    Health, registration, login, logout and profile are available. Notes are planned.
+    Health, account access, profile and private note reads are available. Note writes are planned.
     Auth writes require an allowed browser Origin and the X-Notesify header.
     The server limits login and registration attempts per IP for 15 minutes.
     Use UTC timestamps. Only the authenticated owner can access a note.
@@ -125,10 +125,11 @@ paths:
         '401': { $ref: '#/components/responses/Failure' }
   /notes:
     get:
-      summary: List your notes, latest update first (planned)
+      summary: List your notes, latest update first
       parameters:
         - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 4294967295, default: 1 } }
         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+        - { $ref: '#/components/parameters/ExpectedSession' }
       responses:
         '200':
           description: A page of summaries
@@ -168,7 +169,9 @@ paths:
     parameters:
       - { in: path, name: id, required: true, schema: { $ref: '#/components/schemas/Id' } }
     get:
-      summary: Read one owned note (planned)
+      summary: Read one owned note
+      parameters:
+        - { $ref: '#/components/parameters/ExpectedSession' }
       responses:
         '200': { $ref: '#/components/responses/OneNote' }
         '400': { $ref: '#/components/responses/Failure' }
@@ -196,6 +199,11 @@ paths:
         '404': { $ref: '#/components/responses/Failure' }
 components:
   parameters:
+    ExpectedSession:
+      in: header
+      name: X-Notesify-Session
+      description: Optional session identifier from the profile. A mismatch returns 401. Authentication always requires the cookie.
+      schema: { type: string, format: uuid }
     Client:
       name: X-Notesify
       in: header
@@ -335,6 +343,6 @@ components:
       properties:
         id: { $ref: '#/components/schemas/Id' }
         title: { $ref: '#/components/schemas/Title' }
-        preview: { type: string, description: Plain text only. }
+        preview: { type: string, maxLength: 160, description: Plain text excerpt from the first 1024 characters. }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
