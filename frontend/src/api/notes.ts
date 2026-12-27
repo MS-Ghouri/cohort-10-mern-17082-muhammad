@@ -54,3 +54,59 @@ export async function readNotes(
     throw new NoteReadError(0);
   }
 }
+
+export class NoteWriteError extends Error {
+  constructor(readonly status: number) {
+    super(
+      status === 404
+        ? 'This note is no longer available.'
+        : status === 413
+          ? 'This note is too large. Shorten it and try again.'
+          : status === 400
+            ? 'Check the title and content, then try again.'
+            : 'Couldn’t complete this change. Please try again.',
+    );
+  }
+}
+
+async function writeNote(
+  sessionId: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  id?: number,
+  body: object = {},
+) {
+  const response = await fetch('/api/notes' + (id === undefined ? '' : '/' + id), {
+    method,
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Notesify': 'web',
+      'X-Notesify-Session': sessionId,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new NoteWriteError(response.status);
+  return response;
+}
+
+export async function saveNote(
+  sessionId: string,
+  draft: Pick<Note, 'title' | 'content'>,
+  id?: number,
+) {
+  const response = await writeNote(sessionId, id === undefined ? 'POST' : 'PUT', id, draft);
+  const saved = detailSchema.parse(await response.json()).data.note;
+  if (
+    (id !== undefined && id !== saved.id) ||
+    saved.title !== draft.title ||
+    saved.content !== draft.content
+  ) {
+    throw new Error('Saved note does not match the draft');
+  }
+}
+
+export async function deleteNote(sessionId: string, id: number) {
+  const response = await writeNote(sessionId, 'DELETE', id);
+  if (response.status !== 204) throw new Error('Deletion not confirmed');
+}

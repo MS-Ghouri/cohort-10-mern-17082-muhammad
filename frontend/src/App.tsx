@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { currentAccount, type Account, type SignedIn } from './api/account';
 import { AccountForm } from './components/AccountForm';
@@ -9,6 +9,7 @@ import { getHealth } from './api/health';
 export default function App() {
   const navigate = useNavigate();
   const [account, setAccount] = useState<Account | null>();
+  const signOutChannel = useRef<BroadcastChannel | null>(null);
   const [expired, setExpired] = useState(false);
   const [pending, setPending] = useState<SignedIn | null>(null);
   const [failed, setFailed] = useState(false);
@@ -37,12 +38,25 @@ export default function App() {
       });
     return () => controller.abort();
   }, [attempt, pending, account]);
+  const onCount = useCallback((total: number) => {
+    setAccount((current) =>
+      current && current.noteCount !== total ? { ...current, noteCount: total } : current,
+    );
+  }, []);
   const expire = useCallback(() => {
     setExpired(true);
     setAccount(null);
   }, []);
   useEffect(() => {
     if (!account) return;
+    // Clear already-rendered notes in sibling tabs, but leave newer sessions alone.
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('notesify:sign-out');
+      signOutChannel.current = channel;
+      channel.onmessage = (event: MessageEvent<unknown>) => {
+        if (event.data === account.sessionId) expire();
+      };
+    }
     const timeout = window.setTimeout(
       expire,
       Math.max(0, Date.parse(account.expiresAt) - Date.now()),
@@ -64,6 +78,8 @@ export default function App() {
     };
     window.addEventListener('focus', verify);
     return () => {
+      signOutChannel.current?.close();
+      signOutChannel.current = null;
       clearTimeout(timeout);
       controller.abort();
       window.removeEventListener('focus', verify);
@@ -129,8 +145,10 @@ export default function App() {
   const workspace = account ? (
     <Workspace
       account={account}
+      onCount={onCount}
       onExpired={expire}
       onLogout={() => {
+        signOutChannel.current?.postMessage(account.sessionId);
         setExpired(false);
         setAccount(null);
       }}
@@ -145,7 +163,9 @@ export default function App() {
       <Route path="/signup" element={form('signup')} />
       <Route path="/dashboard" element={workspace} />
       <Route path="/profile" element={workspace} />
+      <Route path="/notes/new" element={workspace} />
       <Route path="/notes/:id" element={workspace} />
+      <Route path="/notes/:id/edit" element={workspace} />
       <Route
         path="*"
         element={

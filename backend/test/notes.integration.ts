@@ -10,7 +10,7 @@ import { noteService, notePreview } from '../src/services/notes.js';
 import { noteRepository } from '../src/repositories/notes.js';
 import { openTestDatabase } from './testDatabase.js';
 
-describe('Private note reads', () => {
+describe('Private notes', () => {
   let pool: Pool;
   let app: ReturnType<typeof createApp>;
   let owner: { user: { id: number }; sessionId: string; token: string };
@@ -109,5 +109,83 @@ describe('Private note reads', () => {
       '/4294967296',
     ])
       await get(value).expect(400);
+  });
+
+  function write(method: 'post' | 'put' | 'delete', path = '', account = owner) {
+    const call = request(app)[method]('/api/notes' + path);
+    return call
+      .set('Cookie', 'token=' + account.token)
+      .set('Origin', 'http://localhost:5173')
+      .set('X-Notesify', 'web')
+      .set('X-Notesify-Session', account.sessionId);
+  }
+  it('creates, edits, clears and permanently removes a note without logging its text', async () => {
+    const created = await write('post').send({ title: '  Weekend plans  ' }).expect(201);
+    const note = created.body.data.note;
+    expect(note).to.include({ title: 'Weekend plans', content: '' });
+    const path = '/' + note.id;
+    const text = 'Private journal entry 📝\n<em>Literal text</em>';
+    const edited = await write('put', path).send({ content: text }).expect(200);
+    expect(Date.parse(edited.body.data.note.updatedAt)).to.be.greaterThan(
+      Date.parse(note.updatedAt),
+    );
+    expect((await get(path)).body.data.note).to.include({ title: 'Weekend plans', content: text });
+    expect((await get('')).body.data[0].id).to.equal(note.id);
+    await write('put', path).send({ title: ' New title ', content: '' }).expect(200);
+    expect((await get(path)).body.data.note).to.include({ title: 'New title', content: '' });
+    await write('put', path).send({ content: '' }).expect(200);
+    await write('delete', path).send({}).expect(204, '');
+    await get(path).expect(404);
+    await write('delete', path).send({}).expect(404);
+    expect(logs.join(''))
+      .not.to.include('Weekend plans')
+      .and.not.to.include('Private journal entry');
+  });
+  it('protects other accounts from edits and deletions', async () => {
+    const path = '/' + id;
+    for (const method of ['put', 'delete'] as const) {
+      const body = method === 'put' ? { title: 'Overwritten' } : {};
+      const denied = await write(method, path, other).send(body).expect(404);
+      await write(method, '/4294967295', other).send(body).expect(404, denied.body);
+    }
+    expect((await get(path)).body.data.note).to.include({ title: 'Confidential entry', content });
+  });
+  it('requires authentication, a trusted origin, a current tab and JSON', async () => {
+    const body = { title: 'Private' };
+    await request(app).post('/api/notes').send(body).expect(401);
+    await write('post').set('Origin', 'https://example.org').send(body).expect(403);
+    await write('put', '/' + id)
+      .unset('X-Notesify')
+      .send(body)
+      .expect(403);
+    await write('delete', '/' + id)
+      .set('X-Notesify-Session', other.sessionId)
+      .send({})
+      .expect(401);
+    await write('post').unset('X-Notesify-Session').send(body).expect(400);
+    await write('post').type('text').send('invalid').expect(415);
+    await write('delete', '/' + id)
+      .send({ value: 'x'.repeat(1024) })
+      .expect(413);
+  });
+  it('validates fields, IDs and the character limit independently of byte size', async () => {
+    for (const body of [
+      { title: '  ' },
+      { title: 'x'.repeat(256) },
+      { title: 'Title', userId: other.user.id },
+      { title: 'Title', content: 'x'.repeat(1000001) },
+    ]) {
+      await write('post').send(body).expect(400);
+    }
+    await write('put', '/' + id)
+      .send({})
+      .expect(400);
+    await write('put', '/0').send({ title: 'X' }).expect(400);
+    const text = '🌿'.repeat(1000000);
+    const created = await write('post').send({ title: 'Garden', content: text }).expect(201);
+    expect(created.body.data.note.content === text).to.equal(true);
+    await write('delete', '/' + created.body.data.note.id)
+      .send({})
+      .expect(204);
   });
 });

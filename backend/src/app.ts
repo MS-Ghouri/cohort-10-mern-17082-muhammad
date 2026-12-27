@@ -58,6 +58,14 @@ export function createApp({ config, logger, healthCheck, auth, notes }: AppOptio
     origins.push('http://127.0.0.1:5173', 'http://127.0.0.1:4173', 'http://localhost:4173');
   app.use(cors({ origin: origins, credentials: true }));
   app.use('/api/auth', express.json({ limit: '8kb' }));
+  if (auth) {
+    app.use('/api', cookieParser(), (_req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      next();
+    });
+    app.use('/api', accountRoutes(auth, origins, config.NODE_ENV === 'production', logger));
+    if (notes) app.use('/api/notes', requireSession(auth), noteRoutes(notes, logger, origins));
+  }
   app.use(express.json({ limit: '1mb' }));
 
   if (config.NODE_ENV !== 'production') installApiDocs(app);
@@ -73,14 +81,6 @@ export function createApp({ config, logger, healthCheck, auth, notes }: AppOptio
       res.status(503).json({ status: 'error', message: 'Database unavailable' });
     }
   });
-  if (auth) {
-    app.use('/api', cookieParser(), (_req, res, next) => {
-      res.setHeader('Cache-Control', 'no-store');
-      next();
-    });
-    app.use('/api', accountRoutes(auth, origins, config.NODE_ENV === 'production', logger));
-    if (notes) app.use('/api/notes', requireSession(auth), noteRoutes(notes, logger));
-  }
   app.use((_req, _res, next) => next(new AppError(404, 'Route not found')));
   app.use(createErrorHandler(logger));
   return app;
