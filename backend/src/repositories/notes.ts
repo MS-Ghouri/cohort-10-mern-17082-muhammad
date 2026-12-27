@@ -38,8 +38,9 @@ export function noteRepository(db: Pool, userId: number) {
       return rows[0] && toNote(rows[0]);
     },
     async list({ page, limit }: PageQuery) {
+      // Only fetch a bounded prefix for dashboard summaries. Detail reads use find().
       const [rows] = await db.execute<NoteRow[]>(
-        `SELECT id,user_id,title,content,created_at,updated_at FROM notes
+        `SELECT id,user_id,title,LEFT(content,1024) AS content,created_at,updated_at FROM notes
          WHERE user_id = ? ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?`,
         [userId, String(limit), String((page - 1) * limit)],
       );

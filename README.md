@@ -4,7 +4,7 @@
 
 Cohort 10 — MERN (NodeJS+ReactJS) assignment for Muhammad Shayan Ghouri
 
-Notesify is a React and Express application written in TypeScript. This milestone supports account registration, login, session restoration, logout and a profile with the user's note count. The dashboard has an empty state. The MySQL storage layer includes owner-scoped note operations. Listing and editing notes through the app are still in progress.
+Notesify is a React and Express application written in TypeScript. This milestone supports account registration, login, session restoration, logout and a profile with the user's note count. The dashboard lists the signed-in user's notes in grid or list view, with the latest edits first. Open a note to read the full text. New accounts start with an empty dashboard. Creating and editing notes are planned for the next milestone.
 
 ## Run locally
 
@@ -44,6 +44,8 @@ See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://
 | POST /api/auth/register | Creates an account and the initial session |
 | POST /api/auth/login | Checks credentials and sets the session cookie |
 | GET /api/users/me | Returns the signed-in user's public details, note count and session expiry |
+| GET /api/notes?page=1&limit=10 | Lists only your notes, with previews and pagination. Maximum 50 per page. |
+| GET /api/notes/{id} | Reads your note. Missing or inaccessible notes return 404. |
 | POST /api/auth/logout | Revokes this session and clears its cookie |
 
 Account writes require a trusted browser Origin, the `X-Notesify` header set to `web`, and a JSON body up to 8 KiB. Send the displayed profile’s `sessionId` in the logout JSON body. This identifier alone cannot authenticate a request. Refresh on a 409 response. Registration and login share a limit of 10 requests per IP in 15 minutes. Sessions expire after 24 hours.

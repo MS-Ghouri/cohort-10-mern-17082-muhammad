@@ -20,6 +20,23 @@ function response(status: number, data: unknown = null, message = '') {
     json: async () => ({ status: status < 400 ? 'success' : 'error', data, message }),
   } as Response;
 }
+function noteList(total: number) {
+  const data = Array.from({ length: total }, (_, i) => ({
+    id: i + 1,
+    title: 'Journal ' + (i + 1),
+    preview: 'First line',
+    createdAt: profile.user.createdAt,
+    updatedAt: profile.user.createdAt,
+  }));
+  return {
+    ...response(200),
+    json: async () => ({
+      status: 'success',
+      data,
+      meta: { page: 1, limit: 10, total, totalPages: Math.ceil(total / 10) },
+    }),
+  } as Response;
+}
 function open(path = '/login') {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -82,7 +99,8 @@ it('creates an account, restores the profile and logs out', async () => {
   type('Password', 'Letters123');
   fetchApi
     .mockResolvedValueOnce(response(201, profile))
-    .mockResolvedValueOnce(response(200, profile));
+    .mockResolvedValueOnce(response(200, profile))
+    .mockResolvedValueOnce(noteList(4));
   submit();
   await screen.findByText('4 saved notes');
   expect(fetchApi).toHaveBeenCalledWith(
@@ -98,7 +116,7 @@ it('creates an account, restores the profile and logs out', async () => {
       }),
     }),
   );
-  fireEvent.click(screen.getByText('View my profile'));
+  fireEvent.click(screen.getByRole('link', { name: 'My profile' }));
   expect(screen.getByText(profile.user.email)).toBeVisible();
   fetchApi.mockResolvedValueOnce(response(200));
   fireEvent.click(screen.getByText('Log out'));
@@ -119,7 +137,8 @@ it('shows a failed login, then allows a retry', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
   fetchApi
     .mockResolvedValueOnce(response(200, profile))
-    .mockResolvedValueOnce(response(200, { ...profile, noteCount: 0 }));
+    .mockResolvedValueOnce(response(200, { ...profile, noteCount: 0 }))
+    .mockResolvedValueOnce(noteList(0));
   submit();
   await screen.findByText('No notes yet');
   fetchApi.mockRejectedValueOnce(new Error('offline'));
@@ -151,7 +170,7 @@ it('retries only the profile after a successful signup and trims pasted email wh
     .mockRejectedValueOnce(new Error('offline'));
   submit();
   const retry = await screen.findByText('Try again');
-  fetchApi.mockResolvedValueOnce(response(200, profile));
+  fetchApi.mockResolvedValueOnce(response(200, profile)).mockResolvedValueOnce(noteList(4));
   fireEvent.click(retry);
   await screen.findByText('4 saved notes');
   expect(fetchApi.mock.calls.filter(([url]) => url === '/api/auth/register')).toHaveLength(1);

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link, useMatch } from 'react-router-dom';
-import { ArrowLeft, LogOut, NotebookPen } from 'lucide-react';
+import { Notes } from './Notes';
+import { ArrowLeft, LogOut } from 'lucide-react';
 import { AccountError, signOut, type Account } from '../api/account';
 import { Brand } from './Brand';
 
 interface Props {
   account: Account;
   onLogout: () => void;
+  onExpired: () => void;
 }
-export function Workspace({ account, onLogout }: Props) {
+export function Workspace({ account, onLogout, onExpired }: Props) {
   const { user, noteCount } = account;
   const profile = useMatch('/profile') !== null;
   const [busy, setBusy] = useState(false);
@@ -80,27 +82,7 @@ export function Workspace({ account, onLogout }: Props) {
           </dl>
         </main>
       ) : (
-        <main className="dashboard">
-          <div className="kicker">Your daily notes keeper</div>
-          <h1>
-            Welcome, {user.name.split(' ')[0]}
-            <span>.</span>
-          </h1>
-          <div className="empty">
-            <NotebookPen aria-hidden size={44} strokeWidth={1.35} />
-            <h2>
-              {noteCount
-                ? noteCount + ' saved ' + (noteCount === 1 ? 'note' : 'notes')
-                : 'No notes yet'}
-            </h2>
-            <p>
-              {noteCount
-                ? 'Your notes are stored in your account.'
-                : 'Your notes will appear here.'}
-            </p>
-            <Link to="/profile">View my profile</Link>
-          </div>
-        </main>
+        <Notes name={user.name} sessionId={account.sessionId} onExpired={onExpired} />
       )}
     </div>
   );

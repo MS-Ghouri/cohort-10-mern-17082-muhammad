@@ -1,3 +1,7 @@
+import cookieParser from 'cookie-parser';
+import { noteRoutes } from './controllers/notes.js';
+import { requireSession } from './middleware/auth.js';
+import type { NoteService } from './services/notes.js';
 import { accountRoutes } from './controllers/auth.js';
 import type { AuthService } from './services/auth.js';
 import { installApiDocs } from './config/apiDocs.js';
@@ -14,11 +18,12 @@ import { createErrorHandler } from './middleware/errorHandler.js';
 interface AppOptions {
   config: AppConfig;
   auth?: AuthService;
+  notes?: NoteService;
   logger: Logger;
   healthCheck: () => Promise<void>;
 }
 
-export function createApp({ config, logger, healthCheck, auth }: AppOptions) {
+export function createApp({ config, logger, healthCheck, auth, notes }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
   if (config.NODE_ENV === 'production') {
@@ -68,7 +73,14 @@ export function createApp({ config, logger, healthCheck, auth }: AppOptions) {
       res.status(503).json({ status: 'error', message: 'Database unavailable' });
     }
   });
-  if (auth) app.use('/api', accountRoutes(auth, origins, config.NODE_ENV === 'production', logger));
+  if (auth) {
+    app.use('/api', cookieParser(), (_req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store');
+      next();
+    });
+    app.use('/api', accountRoutes(auth, origins, config.NODE_ENV === 'production', logger));
+    if (notes) app.use('/api/notes', requireSession(auth), noteRoutes(notes, logger));
+  }
   app.use((_req, _res, next) => next(new AppError(404, 'Route not found')));
   app.use(createErrorHandler(logger));
   return app;

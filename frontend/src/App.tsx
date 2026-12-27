@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { currentAccount, type Account, type SignedIn } from './api/account';
 import { AccountForm } from './components/AccountForm';
@@ -37,12 +37,12 @@ export default function App() {
       });
     return () => controller.abort();
   }, [attempt, pending, account]);
+  const expire = useCallback(() => {
+    setExpired(true);
+    setAccount(null);
+  }, []);
   useEffect(() => {
     if (!account) return;
-    const expire = () => {
-      setExpired(true);
-      setAccount(null);
-    };
     const timeout = window.setTimeout(
       expire,
       Math.max(0, Date.parse(account.expiresAt) - Date.now()),
@@ -68,7 +68,7 @@ export default function App() {
       controller.abort();
       window.removeEventListener('focus', verify);
     };
-  }, [account]);
+  }, [account, expire]);
   if (failed)
     return (
       <main className="center">
@@ -129,6 +129,7 @@ export default function App() {
   const workspace = account ? (
     <Workspace
       account={account}
+      onExpired={expire}
       onLogout={() => {
         setExpired(false);
         setAccount(null);
@@ -144,6 +145,7 @@ export default function App() {
       <Route path="/signup" element={form('signup')} />
       <Route path="/dashboard" element={workspace} />
       <Route path="/profile" element={workspace} />
+      <Route path="/notes/:id" element={workspace} />
       <Route
         path="*"
         element={
