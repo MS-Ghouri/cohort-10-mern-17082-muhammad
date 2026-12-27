@@ -244,6 +244,28 @@ describe('Editing notes', () => {
       }),
     );
   });
+  it('rejects unsafe links and inserts a corrected address with Enter', async () => {
+    visit('/notes/new');
+    const editor = await screen.findByRole('textbox', { name: 'Note content' });
+    const address = screen.getByLabelText('Web or email address');
+    const dialog = address.closest('dialog')!;
+    // jsdom has no native modal behavior. Keep the shim on this dialog only.
+    Object.assign(dialog, {
+      showModal: () => dialog.setAttribute('open', ''),
+      close: () => dialog.removeAttribute('open'),
+    });
+    click('Link');
+    change('Web or email address', 'javascript:alert(1)');
+    click('Apply');
+    expect(address).toHaveAttribute('aria-invalid', 'true');
+    expect(editor.querySelector('a')).toBeNull();
+
+    change('Web or email address', ' https://example.org/notes ');
+    fireEvent.keyDown(address, { key: 'Enter' });
+    expect(dialog).not.toHaveAttribute('open');
+    expect(editor.querySelector('a')).toHaveAttribute('href', 'https://example.org/notes');
+    expect(editor).toHaveTextContent('https://example.org/notes');
+  });
   it('accepts equivalent HTML when the server normalizes line breaks', async () => {
     const original = { ...note, format: 'html', content: '<p>Rain<br>Sun</p>' };
     fetchApi
