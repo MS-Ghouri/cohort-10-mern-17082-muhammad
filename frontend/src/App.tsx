@@ -108,7 +108,7 @@ export default function App() {
         {pending && (
           <button
             onClick={() => {
-              navigate('/login', { replace: true });
+              void navigate('/login', { replace: true });
               setPending(null);
               setFailed(false);
               setAccount(null);

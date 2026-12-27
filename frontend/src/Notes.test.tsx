@@ -81,7 +81,7 @@ it('retries a failed request and validates the response', async () => {
   open();
   fireEvent.click(await screen.findByText('Try again'));
   fireEvent.click(await screen.findByText('Try again'));
-  await screen.findByText(note.title);
+  expect(await screen.findByText(note.title)).toBeVisible();
 });
 it('avoids calling a note empty when only the preview is blank', async () => {
   fetchApi.mockResolvedValueOnce(
@@ -114,7 +114,7 @@ it('offers recovery when a page is past the last note', async () => {
     .mockResolvedValueOnce(page(1));
   open('/dashboard?page=3');
   fireEvent.click(await screen.findByText('Go to first page'));
-  await screen.findByText('Page 1 of 2');
+  expect(await screen.findByText('Page 1 of 2')).toBeVisible();
 });
 
 describe('Editing notes', () => {
@@ -256,7 +256,7 @@ describe('Editing notes', () => {
     await screen.findByRole('textbox', { name: 'Note content' });
     change('Note title', 'Weather');
     click('Save note');
-    await screen.findByText('My notes');
+    expect(await screen.findByRole('heading', { name: 'My notes' })).toBeVisible();
   });
   it('warns before leaving, and discards only on confirmation', async () => {
     const confirm = jest
