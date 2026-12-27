@@ -187,7 +187,7 @@ function NotesView({
               <li key={note.id}>
                 <Link className="note-card" to={'/notes/' + note.id + suffix}>
                   <h3 dir="auto">{note.title}</h3>
-                  <p dir="auto">{note.preview || 'Empty note'}</p>
+                  <p dir="auto">{note.preview || 'No preview available'}</p>
                   <div>
                     {timestamp(note.updatedAt)}
                     <ArrowUpRight size={18} aria-hidden />

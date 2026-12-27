@@ -149,8 +149,27 @@ it('clears an expired session', async () => {
   fetchApi.mockResolvedValueOnce(
     response(200, { ...profile, expiresAt: new Date(Date.now() - 1000).toISOString() }),
   );
-  open('/dashboard');
+  open('/profile');
   await waitFor(() => expect(screen.getByText(/Your session ended/)).toBeVisible());
+  expect(fetchApi).toHaveBeenCalledTimes(1);
+});
+it('clears visible private data when another tab signs out of this session', async () => {
+  const original = globalThis.BroadcastChannel;
+  const channel = { close: jest.fn(), onmessage: (_event: MessageEvent) => {} };
+  globalThis.BroadcastChannel = jest.fn().mockImplementation(() => channel);
+  try {
+    fetchApi.mockResolvedValueOnce(response(200, profile));
+    open('/profile');
+    await screen.findByText(profile.user.email);
+    act(() => channel.onmessage(new MessageEvent('message', { data: 'different session' })));
+    expect(screen.getByText(profile.user.email)).toBeVisible();
+    act(() => channel.onmessage(new MessageEvent('message', { data: profile.sessionId })));
+    await screen.findByText(/Your session ended/);
+    expect(screen.queryByText(profile.user.email)).toBeNull();
+    expect(channel.close).toHaveBeenCalled();
+  } finally {
+    globalThis.BroadcastChannel = original;
+  }
 });
 it('rechecks the session when the tab regains focus', async () => {
   fetchApi.mockResolvedValueOnce(response(200, profile));

@@ -83,6 +83,14 @@ it('retries a failed request and validates the response', async () => {
   fireEvent.click(await screen.findByText('Try again'));
   await screen.findByText(note.title);
 });
+it('avoids calling a note empty when only the preview is blank', async () => {
+  fetchApi.mockResolvedValueOnce(
+    response([{ ...note, preview: '' }], 200, { page: 1, limit: 10, total: 1, totalPages: 1 }),
+  );
+  open();
+  await screen.findByText('No preview available');
+  expect(screen.queryByText('Empty note')).toBeNull();
+});
 it('does not expose an unavailable note', async () => {
   fetchApi.mockResolvedValueOnce(response(null, 404));
   open('/notes/91');
