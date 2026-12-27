@@ -1,12 +1,19 @@
-import { Router } from 'express';
+import { Router, json, type RequestHandler } from 'express';
 import type { Logger } from 'pino';
 import { AppError } from '../errors/AppError.js';
 import { validate } from '../middleware/validate.js';
 import type { Session } from '../services/auth.js';
 import type { NoteService } from '../services/notes.js';
-import { listNotesQuerySchema, noteIdParamSchema, type PageQuery } from '../validation/schemas.js';
+import { requireTrustedWrite } from '../middleware/auth.js';
+import {
+  createNoteSchema,
+  updateNoteSchema,
+  listNotesQuerySchema,
+  noteIdParamSchema,
+  type PageQuery,
+} from '../validation/schemas.js';
 
-export function noteRoutes(notes: NoteService, logger: Logger) {
+export function noteRoutes(notes: NoteService, logger: Logger, origins: string[]) {
   const router = Router();
   router.use((req, res, next) => {
     const session: Session = res.locals.session;
@@ -42,6 +49,49 @@ export function noteRoutes(notes: NoteService, logger: Logger) {
     } catch (error) {
       next(error);
     }
+  });
+  // The session cookie authenticates the user. Match the open tab before changing data.
+  const sameTab: RequestHandler = (req, _res, next) => {
+    if (!req.get('X-Notesify-Session'))
+      return next(new AppError(400, 'Session identifier required'));
+    next();
+  };
+  // Up to one million characters, including multibyte text and JSON escapes.
+  const trusted = requireTrustedWrite(origins);
+  const parseNote = json({ limit: '6mb' });
+  const validId = validate('params', noteIdParamSchema);
+  router.post(
+    '/',
+    trusted,
+    sameTab,
+    parseNote,
+    validate('body', createNoteSchema),
+    async (req, res) => {
+      const { userId }: Session = res.locals.session;
+      const note = await notes.create(userId, res.locals.body);
+      logger.info({ requestId: req.id, userId }, 'Created note');
+      res.status(201).json({ status: 'success', data: { note } });
+    },
+  );
+  router.put(
+    '/:id',
+    validId,
+    trusted,
+    sameTab,
+    parseNote,
+    validate('body', updateNoteSchema),
+    async (req, res) => {
+      const { userId }: Session = res.locals.session;
+      const note = await notes.update(userId, res.locals.params.id, res.locals.body);
+      logger.info({ requestId: req.id, userId }, 'Updated note');
+      res.json({ status: 'success', data: { note } });
+    },
+  );
+  router.delete('/:id', validId, trusted, sameTab, json({ limit: '1kb' }), async (req, res) => {
+    const { userId }: Session = res.locals.session;
+    await notes.remove(userId, res.locals.params.id);
+    logger.info({ requestId: req.id, userId }, 'Deleted note');
+    res.status(204).end();
   });
   return router;
 }

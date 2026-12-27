@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
   title: Notesify API
-  version: 0.4.0
+  version: 0.5.0
   description: |
-    Health, account access, profile and private note reads are available. Note writes are planned.
-    Auth writes require an allowed browser Origin and the X-Notesify header.
+    Health, account access, profile and private note management are available.
+    Account and note writes require an allowed browser Origin and the X-Notesify header.
+    Note writes also require the current session ID and a JSON body (empty object for DELETE).
+    Create and edit accept up to 6 MiB of JSON. Delete accepts up to 1 KiB.
     The server limits login and registration attempts per IP for 15 minutes.
     Use UTC timestamps. Only the authenticated owner can access a note.
 servers:
@@ -154,13 +156,18 @@ paths:
         '400': { $ref: '#/components/responses/Failure' }
         '401': { $ref: '#/components/responses/Failure' }
     post:
-      summary: Create a note (planned)
+      summary: Create a note
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+        - { $ref: '#/components/parameters/WriteSession' }
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CreateNote' }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
         '201': { $ref: '#/components/responses/OneNote' }
         '400': { $ref: '#/components/responses/Failure' }
         '401': { $ref: '#/components/responses/Failure' }
@@ -178,27 +185,49 @@ paths:
         '401': { $ref: '#/components/responses/Failure' }
         '404': { $ref: '#/components/responses/Failure' }
     put:
-      summary: Edit the supplied note fields (planned)
+      summary: Edit the supplied note fields
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+        - { $ref: '#/components/parameters/WriteSession' }
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateNote' }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
         '200': { $ref: '#/components/responses/OneNote' }
         '400': { $ref: '#/components/responses/Failure' }
         '401': { $ref: '#/components/responses/Failure' }
         '404': { $ref: '#/components/responses/Failure' }
         '413': { $ref: '#/components/responses/Failure' }
     delete:
-      summary: Permanently delete an owned note (planned)
+      summary: Permanently delete an owned note
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+        - { $ref: '#/components/parameters/WriteSession' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, example: {} }
       responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
         '204': { description: Deleted }
         '400': { $ref: '#/components/responses/Failure' }
         '401': { $ref: '#/components/responses/Failure' }
         '404': { $ref: '#/components/responses/Failure' }
 components:
   parameters:
+    WriteSession:
+      in: header
+      name: X-Notesify-Session
+      required: true
+      description: Session ID returned by the signed-in profile.
+      schema: { type: string, format: uuid }
     ExpectedSession:
       in: header
       name: X-Notesify-Session
