@@ -1,36 +1,33 @@
-# Checks and their purpose
+# Notesify verification
 
-Run from the root with npm (or npm.cmd in Windows PowerShell). For database tests, coverage or the full check, start Docker and complete [local setup](setup.md).
+Run commands in the repository root with the Node.js version in .nvmrc and npm 11. On Windows PowerShell, use npm.cmd or npx.cmd if the script wrappers are blocked.
 
-| Command | Purpose |
-|---|---|
-| npm run lint | ESLint/TypeScript/React rules catch common code mistakes |
-| npm run format:check | Consistent source/config formatting |
-| npm run typecheck | Strict backend, browser, Vite-config, and test TypeScript checks |
-| npm test | Backend Mocha/Chai/Sinon/Supertest and frontend Jest/RTL behavior tests |
-| npm run test:db | Run the real MySQL integration suite in the isolated test database |
-| npm run test:coverage | Run all suites including MySQL and write text and LCOV reports |
-| npm run build | Emit backend JavaScript and frontend production bundle |
-| npm run check | Run the complete local validation sequence |
-| npm audit | Current dependency advisory check, separate from application correctness |
+## Clean installation and automated tests
 
-The database-independent backend suite checks liveness, request IDs, unknown routes, async failure forwarding, malformed/oversized bodies, origin response headers, log privacy/redaction, configuration validation, and bounded shutdown. Supertest opens ephemeral local ports; tests do not depend on a manually running server or database.
+1. Install the locked dependencies with `npm ci`. Run `npm run db:init` to prepare local credentials.
+2. Start Docker and run `npm run db:up`. The browser and integration tests use the loopback notesify_test database with its own user and TEST_DB_PASSWORD. Do not point test settings at a shared environment.
+3. Run `npm run check` for lint, Prettier, strict types, Mocha, Jest, MySQL integration, coverage and production builds. Both suites require at least 80% branch and line coverage. The two LCOV reports use workspace-relative source paths. scripts/coverage.mjs verifies them and combines them into coverage/notesify.info relative to the root, including on Windows.
+4. Install the browser once with `npx playwright install chromium --only-shell`. Alternatively, set `$env:PLAYWRIGHT_CHANNEL='chrome'` for an existing Chrome installation on Windows.
+5. Run `npm run test:e2e` after building. The test starts its own compiled API on 5027 and frontend preview on 4187. Leave those ports free. The test creates randomized accounts, checks a failed save and retry, reopens a bold note after refresh, checks sign-out across tabs, denies a second user access, and verifies mobile edits and permanent deletion. It cleans up only the generated accounts. Failure screenshots stay in the ignored test-results directory.
+6. Run `npm audit` separately to check dependency advisories. Keep the scanner-specific axios and node-forge pins under review when upgrading @sonar/scan.
 
-The integration suite always uses the loopback notesify_test service with its own credentials. It migrates fresh tables, repeats migrations, creates fictional accounts and verifies unique email, owner-only mutations, ordering, pagination and cascade deletion. The test account has no grants on the separate development service. The CI job creates only the test container and stops it after checks. A missing test service fails the check.
+For quicker iterations use `npm test` for database-independent tests or `npm run test:db` for MySQL integration. The GitHub quality job installs locked dependencies and runs the build and browser tests on Linux. SonarQube runs separately because the developer's local server is inaccessible to hosted runners. No local scanner token belongs in a PR.
 
-The frontend suite checks loading/healthy/error/retry behavior, cancellation on unmount, the actual API-client path and response validation, and network/HTTP errors. It mocks the network rather than requiring a live API.
+## SonarQube Community Build
 
-Coverage reports are generated under backend/coverage and frontend/coverage and ignored by Git. Backend coverage uses lcovonly and filters after source mapping to avoid invalid generated HTML filenames on Windows. Type-only declarations, entry-only backend/src/server.ts and frontend/src/main.tsx are excluded from automated coverage; process/bootstrap behavior is additionally smoke-tested manually. A high percentage on this small foundation does not establish full application coverage or a passing SonarQube gate.
+For a local evaluation instance with the embedded database, start Docker and run this command once.
 
-The CI workflow runs the same install/lint/format/type/test/build sequence on PRs to and pushes on develop/test/staging/main. Its stable job name is quality. GitHub Actions versions are pinned to verified commit SHAs, permissions are read-only, and checkout does not persist credentials. After the first successful Linux run, quality was made a required GitHub Actions check with strict up-to-date enforcement on all four fork shared branches. Future checks are added only after they have actually run successfully.
+```powershell
+docker run -d --init --name notesify-sonar-phase7 -p 127.0.0.1:9018:9000 -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true -e SONAR_TELEMETRY_ENABLE=false sonarqube@sha256:823d10b1fb7b1524c9abd339f13caefbe52a5d1e26f5b3d436099b0aa7e941dc
+```
 
-The development dependency tree pins glob, minimatch and parse5 through explicit root overrides to avoid the advisory findings present in upstream test-tool dependency ranges at implementation time. Keep this decision visible; remove the overrides when parent packages resolve patched versions themselves. Because these cross dependency majors, reinstall and run the complete check sequence whenever they change. The parse5 override crosses a major version for Jest/jsdom. Keep the browser-style tests green and remove it when jsdom accepts a patched version. The optional Scarf reporting postinstall script is disabled.
+For an existing container use `docker start notesify-sonar-phase7`. Stop it with `docker stop notesify-sonar-phase7` when finished. Reserve this configuration for local evaluation. See the [SonarQube local setup guide](https://docs.sonarsource.com/sonarqube-community-build/try-out-sonarqube).
 
-Manual evidence and the exact last-run results live in the fork's implementation records. At release, rerun the application checks on the clean submission source: internal records must not be necessary to run or test the application.
+- At [the local server](http://127.0.0.1:9018), change the initial administrator password and create a private project with key notesify. Use the JavaScript and TypeScript Sonar way profiles.
+- Copy the Sonar way gate into a project-specific gate called Notesify. Set new coverage to at least 80%, new duplication to at most 2.9%, new issues to zero and new security hotspot review to 100%. Assign the gate to this project and use Previous Version for new code. The first analysis establishes a baseline. Keep the version constant between changes to the same milestone.
+- Generate a project analysis token. Provide it to the current shell through SONAR_TOKEN using your secret manager. The default host is http://127.0.0.1:9018. Override SONAR_HOST_URL only for an authorized instance. Avoid putting tokens in files tracked by Git, commands or screenshots.
+- After `npm run check`, run `npm run sonar` in the same checkout. The scanner imports [JavaScript and TypeScript coverage](https://docs.sonarsource.com/sonarqube-community-build/analyzing-source-code/test-coverage/javascript-typescript-test-coverage) and waits for the quality gate. Check the [project dashboard](http://127.0.0.1:9018/dashboard?id=notesify) for overall and new-code results separately. Review reported hotspots in context and record evidence. A test run alone cannot establish a passing gate.
 
+## Demonstration
 
-## Account checks
-
-The backend integration suite registers fictional users on the loopback test database. It checks duplicate emails, password hashes, session cookies, profile visibility, logout revocation, expiry, origin and header checks, request size, rate limits and production cookie flags. It removes the temporary users after each case. The browser tests cover form validation, password visibility, network retries, protected navigation, sign-in, account details, failed sign-out and expiry.
-
-For a manual check, register a fictional account, load /profile in a new page, log out and load /profile again. The second visit must land on /login. Verify that you can then log in with the same account. Notes are a count and empty state until the list feature is ready.
+Start the migrated application with `npm run db:migrate` and `npm run dev`. Use the same hostname throughout. Register a fictional account, create a note with a heading, a list and a link, then save and refresh. Reopen it, edit it and cancel a deletion. Copy its address, sign out and sign in as a second test user. Confirm the note is absent from the list and the copied address shows “Note not found”. Return as the owner, delete the note and confirm the profile count changes. Use only disposable notes for this demonstration.
