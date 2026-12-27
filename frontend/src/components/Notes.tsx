@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Plus,
+  Pencil,
   ArrowRight,
   ArrowUpRight,
   BookOpen,
@@ -12,8 +14,13 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { NoteReadError, readNotes, type Note, type NotePage } from '../api/notes';
+import { NoteEditor } from './NoteEditor';
+import { DeleteNote } from './DeleteNote';
 
 interface Props {
+  creating: boolean;
+  editing: boolean;
+  onCount: (total: number) => void;
   name: string;
   sessionId: string;
   onExpired: () => void;
@@ -44,6 +51,16 @@ export function Notes(props: Props) {
   const raw = search.get('page') ?? '1';
   const page = /^[1-9]\d{0,9}$/.test(raw) && Number(raw) <= 4294967295 ? Number(raw) : 1;
   const rows = search.get('view') === 'list';
+  if (props.creating)
+    return (
+      <NoteEditor
+        key={props.sessionId}
+        sessionId={props.sessionId}
+        onExpired={props.onExpired}
+        back={dashboard(page, rows)}
+        afterSave={dashboard(1, rows)}
+      />
+    );
   return (
     <NotesView
       key={[props.sessionId, page, id].join(':')}
@@ -59,6 +76,8 @@ function NotesView({
   name,
   sessionId,
   onExpired,
+  onCount,
+  editing,
   id,
   page,
   rows,
@@ -70,7 +89,9 @@ function NotesView({
     const { signal } = controller;
     readNotes(page, id, sessionId, signal)
       .then((value) => {
-        if (!signal.aborted) setResult(value);
+        if (signal.aborted) return;
+        if ('meta' in value) onCount(value.meta.total);
+        setResult(value);
       })
       .catch((error: NoteReadError) => {
         if (signal.aborted) return;
@@ -78,7 +99,7 @@ function NotesView({
         else setResult(error);
       });
     return () => controller.abort();
-  }, [id, page, sessionId, attempt, onExpired]);
+  }, [id, page, sessionId, attempt, onExpired, onCount]);
 
   const back = (
     <Link className="back-link" to={dashboard(page, rows)}>
@@ -116,10 +137,36 @@ function NotesView({
       </main>
     );
   }
-  if ('content' in result)
+  const url = dashboard(page, rows);
+  const suffix = url.slice('/dashboard'.length);
+  if ('content' in result) {
+    if (editing)
+      return (
+        <NoteEditor
+          note={result}
+          sessionId={sessionId}
+          back={url}
+          afterSave={dashboard(1, rows)}
+          onExpired={onExpired}
+        />
+      );
     return (
       <main className="reader">
-        {back}
+        <div className="writing-tools">
+          {back}
+          <div className="writing-actions">
+            <DeleteNote
+              note={result}
+              sessionId={sessionId}
+              onExpired={onExpired}
+              afterDelete={dashboard(1, rows)}
+            />
+            <Link className="primary" to={'/notes/' + result.id + '/edit' + suffix}>
+              <Pencil size={16} aria-hidden />
+              Edit
+            </Link>
+          </div>
+        </div>
         <article>
           <h1 dir="auto">{result.title}</h1>
           <div className="note-dates">
@@ -129,9 +176,9 @@ function NotesView({
         </article>
       </main>
     );
+  }
   const { total, totalPages } = result.meta;
-  const url = dashboard(page, rows);
-  const suffix = url.slice('/dashboard'.length);
+
   return (
     <main className="dashboard">
       <section className="notes-hero">
@@ -168,6 +215,10 @@ function NotesView({
             </Link>
           </div>
         )}
+        <Link to={'/notes/new' + suffix} className="primary new-note">
+          <Plus size={18} aria-hidden />
+          New note
+        </Link>
       </div>
       {total === 0 ? (
         <div className="empty">

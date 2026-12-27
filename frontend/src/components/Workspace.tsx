@@ -7,11 +7,14 @@ import { Brand } from './Brand';
 
 interface Props {
   account: Account;
+  onCount: (total: number) => void;
   onLogout: () => void;
   onExpired: () => void;
 }
-export function Workspace({ account, onLogout, onExpired }: Props) {
+export function Workspace({ account, onLogout, onExpired, onCount }: Props) {
   const { user, noteCount } = account;
+  const creating = !!useMatch('/notes/new');
+  const editing = !!useMatch('/notes/:id/edit');
   const profile = useMatch('/profile') !== null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -36,10 +39,12 @@ export function Workspace({ account, onLogout, onExpired }: Props) {
           <Link className="profile-link" aria-label="My profile" to="/profile">
             <span>{Array.from(user.name)[0]?.toUpperCase()}</span>Profile
           </Link>
-          <button className="logout" onClick={logout} disabled={busy}>
-            <LogOut size={17} />
-            {busy ? 'Logging out…' : 'Log out'}
-          </button>
+          {!creating && !editing && (
+            <button className="logout" onClick={logout} disabled={busy}>
+              <LogOut size={17} />
+              {busy ? 'Logging out…' : 'Log out'}
+            </button>
+          )}
         </nav>
       </header>
       {error && (
@@ -82,7 +87,14 @@ export function Workspace({ account, onLogout, onExpired }: Props) {
           </dl>
         </main>
       ) : (
-        <Notes name={user.name} sessionId={account.sessionId} onExpired={onExpired} />
+        <Notes
+          creating={creating}
+          editing={editing}
+          onCount={onCount}
+          name={user.name}
+          sessionId={account.sessionId}
+          onExpired={onExpired}
+        />
       )}
     </div>
   );

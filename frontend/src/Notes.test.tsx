@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import App from './App';
 
 jest.mock('./api/health', () => ({ getHealth: () => Promise.resolve() }));
@@ -15,7 +15,7 @@ const profile = {
 const note = { id: 12, title: 'Afternoon walk', createdAt: date, updatedAt: date };
 function response(data: unknown, status = 200, meta?: unknown) {
   return {
-    ok: status === 200,
+    ok: status >= 200 && status < 300,
     status,
     json: async () => ({ status: 'success', data, meta }),
   } as Response;
@@ -115,4 +115,134 @@ it('offers recovery when a page is past the last note', async () => {
   open('/dashboard?page=3');
   fireEvent.click(await screen.findByText('Go to first page'));
   await screen.findByText('Page 1 of 2');
+});
+
+describe('Editing notes', () => {
+  const full = { ...note, content: 'First draft' };
+  function visit(path: string) {
+    const router = createMemoryRouter([{ path: '*', element: <App /> }], {
+      initialEntries: [path],
+    });
+    render(<RouterProvider router={router} />);
+  }
+  function change(label: string, value: string) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  function click(name: string) {
+    fireEvent.click(screen.getByRole('button', { name }));
+  }
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+  it('requires a title, trims it and keeps the dashboard layout after creating a note', async () => {
+    fetchApi.mockResolvedValueOnce(response({ note: full }, 201)).mockResolvedValueOnce(page(1));
+    visit('/notes/new?view=list');
+    await screen.findByLabelText('Note title');
+    click('Save note');
+    expect(screen.getByRole('alert')).toHaveTextContent('Add a title');
+    change('Note title', 'x'.repeat(256));
+    click('Save note');
+    expect(screen.getByRole('alert')).toHaveTextContent('256');
+    expect(fetchApi).toHaveBeenCalledTimes(1);
+    change('Note title', '  ' + note.title + ' ');
+    change('Note content', full.content);
+    click('Save note');
+    await screen.findByText(note.title);
+    expect(fetchApi).toHaveBeenNthCalledWith(
+      2,
+      '/api/notes',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ title: note.title, content: full.content }),
+        headers: expect.objectContaining({
+          'X-Notesify': 'web',
+          'X-Notesify-Session': profile.sessionId,
+        }),
+      }),
+    );
+    expect(screen.getByLabelText('List view')).toHaveAttribute('aria-current', 'true');
+  });
+  it('keeps an edit after a failed save or unexpected response, then allows retry', async () => {
+    fetchApi
+      .mockResolvedValueOnce(response({ note: full }))
+      .mockResolvedValueOnce(response({}, 500))
+      .mockResolvedValueOnce(response({ note: full }))
+      .mockResolvedValueOnce(response({ note: { ...note, content: '' } }))
+      .mockResolvedValueOnce(page(1));
+    visit('/notes/12/edit');
+    await screen.findByDisplayValue(full.content);
+    change('Note content', '');
+    click('Save note');
+    await screen.findByText(/complete this change/);
+    expect(screen.getByLabelText('Note content')).toHaveValue('');
+    click('Save note');
+    await screen.findByText(/draft is still here/);
+    click('Save note');
+    await screen.findByText('My notes');
+    expect(fetchApi).toHaveBeenNthCalledWith(
+      5,
+      '/api/notes/12',
+      expect.objectContaining({ method: 'PUT' }),
+    );
+  });
+  it('warns before leaving, and discards only on confirmation', async () => {
+    const confirm = jest
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    fetchApi.mockResolvedValueOnce(page(2));
+    visit('/notes/new?page=2');
+    await screen.findByLabelText('Note title');
+    change('Note title', 'Draft');
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.getByDisplayValue('Draft')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Cancel'));
+    await screen.findByText('Page 2 of 2');
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+  });
+  it('exits on an expired write session', async () => {
+    fetchApi.mockResolvedValueOnce(response({}, 401));
+    visit('/notes/new');
+    await screen.findByLabelText('Note title');
+    change('Note title', 'Draft');
+    click('Save note');
+    await screen.findByText(/Your session ended/);
+    expect(screen.queryByDisplayValue('Draft')).toBeNull();
+  });
+  it('requires confirmation and a 204 before showing the refreshed dashboard and count', async () => {
+    fetchApi
+      .mockResolvedValueOnce(response({ note: full }))
+      .mockResolvedValueOnce(response({}))
+      .mockResolvedValueOnce(response({}, 204))
+      .mockResolvedValueOnce(response([], 200, { page: 1, total: 0, limit: 10, totalPages: 0 }));
+    visit('/notes/12?page=2');
+    await screen.findByText(full.content);
+    const dialog = screen.getByRole('dialog', { hidden: true }) as HTMLDialogElement;
+    dialog.showModal = () => {
+      dialog.open = true;
+    };
+    dialog.close = () => {
+      dialog.open = false;
+    };
+    click('Delete');
+    click('Cancel');
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    click('Delete');
+    click('Delete note');
+    await screen.findByText(/confirm deletion/);
+    click('Delete note');
+    await screen.findByText('No notes yet');
+    expect(fetchApi).toHaveBeenNthCalledWith(
+      4,
+      '/api/notes/12',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(fetchApi).toHaveBeenLastCalledWith('/api/notes?page=1', expect.anything());
+    fireEvent.click(screen.getByLabelText('My profile'));
+    await screen.findByText('0');
+  });
 });

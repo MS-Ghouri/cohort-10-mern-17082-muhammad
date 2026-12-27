@@ -38,6 +38,11 @@ export default function App() {
       });
     return () => controller.abort();
   }, [attempt, pending, account]);
+  const onCount = useCallback((total: number) => {
+    setAccount((current) =>
+      current && current.noteCount !== total ? { ...current, noteCount: total } : current,
+    );
+  }, []);
   const expire = useCallback(() => {
     setExpired(true);
     setAccount(null);
@@ -140,6 +145,7 @@ export default function App() {
   const workspace = account ? (
     <Workspace
       account={account}
+      onCount={onCount}
       onExpired={expire}
       onLogout={() => {
         signOutChannel.current?.postMessage(account.sessionId);
@@ -157,7 +163,9 @@ export default function App() {
       <Route path="/signup" element={form('signup')} />
       <Route path="/dashboard" element={workspace} />
       <Route path="/profile" element={workspace} />
+      <Route path="/notes/new" element={workspace} />
       <Route path="/notes/:id" element={workspace} />
+      <Route path="/notes/:id/edit" element={workspace} />
       <Route
         path="*"
         element={
