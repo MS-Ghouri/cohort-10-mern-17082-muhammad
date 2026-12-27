@@ -723,14 +723,13 @@ dd {
   margin: 40px auto 72px;
   overflow-wrap: anywhere;
 }
-.reader h1 {
+.reader article > h1 {
   font-size: clamp(36px, 4vw, 56px);
 }
-.reader p {
+.reading {
   border-top: 1px solid var(--line);
   margin-top: 28px;
   padding-top: 28px;
-  white-space: pre-wrap;
   line-height: 1.8;
   font-size: 18px;
 }
@@ -861,41 +860,32 @@ dd {
   border-radius: 22px;
   box-shadow: 0 14px 52px #274b3710;
 }
-.paper input,
-.paper textarea {
+.paper > textarea {
   display: block;
   width: 100%;
-  padding: 0;
   color: var(--forest);
   border: 0;
   background: transparent;
   outline: none;
-}
-.paper input {
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+  max-height: 28svh;
   padding: 5px 0 16px;
   border-bottom: 1px solid var(--line);
   font: 520 clamp(32px, 4vw, 48px)/1.2 var(--display);
   letter-spacing: -1.3px;
 }
-.paper input::placeholder,
-.paper textarea::placeholder {
+.paper > textarea::placeholder {
   color: #707c72;
 }
-.paper textarea {
-  margin: 22px 0 18px;
-  font: inherit;
-  font-size: 18px;
-  line-height: 1.85;
-  min-height: clamp(240px, 39svh, 650px);
-  resize: vertical;
-}
-.paper input:focus {
+.paper > textarea:focus {
   border-color: var(--sage);
 }
 .paper:focus-within {
   border-color: #94ac95;
 }
-.paper textarea:focus-visible {
+.editor-body .rich-content:focus-visible {
   outline: 2px solid #d7e3d5;
   outline-offset: 8px;
   border-radius: 4px;
@@ -914,6 +904,7 @@ dd {
   margin: 12px 0;
   font-size: 15px;
 }
+.link-dialog,
 .confirm-delete {
   border: 1px solid var(--line);
   border-radius: 22px;
@@ -924,10 +915,12 @@ dd {
   overflow-wrap: anywhere;
   box-shadow: 0 18px 80px #17372733;
 }
+.link-dialog::backdrop,
 .confirm-delete::backdrop {
   background: #16362c70;
   backdrop-filter: blur(4px);
 }
+.link-dialog h2,
 .confirm-delete h2 {
   font: 540 30px/1.2 var(--display);
   letter-spacing: -0.8px;
@@ -936,6 +929,7 @@ dd {
   margin: 14px 0 24px;
   color: #47564e;
 }
+.link-dialog .writing-actions,
 .confirm-delete .writing-actions {
   justify-content: end;
 }
@@ -976,7 +970,7 @@ dd {
   .reader .writing-actions {
     margin-left: auto;
   }
-  .paper textarea {
+  .paper .rich-content {
     font-size: 16px;
   }
 }
@@ -993,5 +987,190 @@ dd {
   }
   .view-choice a {
     width: 35px;
+  }
+}
+
+.plain-content {
+  white-space: pre-wrap;
+}
+.editor-controls {
+  margin: 16px 0 24px;
+  padding: 0;
+  min-inline-size: 0;
+  border: none;
+}
+.format-bar,
+.format-bar > div {
+  display: flex;
+  align-items: center;
+}
+.format-bar {
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: #f0f3ea;
+  color: #365743;
+}
+.format-bar > div {
+  gap: 2px;
+}
+.format-bar > div + div:before {
+  content: '';
+  width: 1px;
+  height: 19px;
+  background: #cbd8ca;
+  margin-right: 5px;
+}
+.format-bar > div:last-child {
+  margin-left: auto;
+}
+.format-bar > div:last-child:before {
+  display: none;
+}
+.format-bar > div > button {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+.format-bar > div > button:disabled {
+  cursor: default;
+  opacity: 0.37;
+}
+.format-bar > div > button:hover:enabled {
+  background: #dde7d8;
+}
+.format-bar > div > button[aria-pressed='true'],
+.format-bar > div > button[aria-pressed='true']:hover:enabled {
+  color: white;
+  background: #39644d;
+}
+.editor-body {
+  position: relative;
+  margin: 0 0 22px;
+}
+.editor-body .rich-content {
+  min-height: clamp(230px, 32svh, 540px);
+  outline: none;
+}
+.editor-body.is-empty .rich-content > p:first-child:before {
+  content: 'Start writing…';
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: #707c72;
+}
+.rich-content {
+  line-height: 1.75;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.rich-content :where(p, li) {
+  white-space: pre-wrap;
+}
+.rich-content p + p {
+  margin-top: 0.65em;
+}
+.rich-content :is(h1, h2, h3) {
+  font: 540 34px/1.2 var(--display);
+  letter-spacing: -0.7px;
+  margin: 1em 0 0.34em;
+}
+.rich-content h2 {
+  font-size: 29px;
+}
+.rich-content h3 {
+  font-size: 24px;
+}
+.rich-content > :first-child {
+  margin-top: 0;
+}
+.rich-content ul,
+.rich-content ol {
+  padding-inline-start: 1.4em;
+  margin: 0.65em 0;
+}
+.rich-content li::marker {
+  color: var(--sage);
+}
+.rich-content blockquote {
+  margin: 1em 0;
+  padding: 6px 18px;
+  border-inline-start: 3px solid #84a48c;
+  color: #42604e;
+  font: italic 460 23px/1.55 var(--display);
+}
+.rich-content code {
+  background: #e9eee5;
+  padding: 0.14em 0.32em;
+  border-radius: 5px;
+  font:
+    0.88em/1.5 Consolas,
+    monospace;
+}
+.rich-content pre {
+  background: var(--forest);
+  color: #f3f5eb;
+  border-radius: 12px;
+  padding: 16px;
+  white-space: pre-wrap;
+}
+.rich-content pre code {
+  padding: 0;
+  background: none;
+}
+.link-dialog label {
+  display: block;
+  font-weight: 600;
+  margin: 18px 0 6px;
+}
+.link-dialog input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: #fffefa;
+}
+.link-dialog input:focus {
+  outline: 2px solid var(--sage);
+}
+.link-dialog .writing-actions {
+  margin-top: 20px;
+}
+@media (max-width: 850px) {
+  .format-bar {
+    gap: 4px;
+    padding: 6px;
+  }
+  .format-bar > div + div:before {
+    display: none;
+  }
+  .format-bar > div:last-child {
+    margin-left: 0;
+  }
+  .format-bar > div > button {
+    width: 34px;
+  }
+}
+@media (max-width: 510px) {
+  .paper {
+    padding: 18px;
+  }
+  .editor-controls {
+    margin: 12px -6px 20px;
+  }
+  .format-bar {
+    justify-content: center;
+    gap: 3px;
+  }
+  .format-bar > div > button {
+    width: 32px;
+    height: 39px;
+  }
+  .format-bar > div {
+    gap: 1px;
+  }
+  .rich-content {
+    font-size: 16px;
   }
 }

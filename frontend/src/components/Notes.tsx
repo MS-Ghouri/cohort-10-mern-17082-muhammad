@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { NoteReadError, readNotes, type Note, type NotePage } from '../api/notes';
+import { cleanHtml } from '../richText';
 import { NoteEditor } from './NoteEditor';
 import { DeleteNote } from './DeleteNote';
 
@@ -172,7 +173,17 @@ function NotesView({
           <div className="note-dates">
             Updated {timestamp(result.updatedAt)} · Created {timestamp(result.createdAt)}
           </div>
-          <p dir="auto">{result.content || 'This note is empty.'}</p>
+          {result.format === 'html' && result.content ? (
+            <div
+              className="rich-content reading"
+              dir="auto"
+              dangerouslySetInnerHTML={{ __html: cleanHtml(result.content) }}
+            />
+          ) : (
+            <p className="reading plain-content" dir="auto">
+              {result.content || 'This note is empty.'}
+            </p>
+          )}
         </article>
       </main>
     );

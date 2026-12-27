@@ -46,7 +46,7 @@ export function databasePool(options: ConnectionOptions): Pool {
 export async function checkDatabase(pool: Pool) {
   // An empty database can answer SELECT 1 even when migrations have not run.
   await pool.query({
-    sql: 'SELECT users.id, notes.title, sessions.expires_at FROM users JOIN notes ON notes.user_id = users.id JOIN sessions ON sessions.user_id = users.id LIMIT 0',
+    sql: 'SELECT users.id, notes.title, notes.content_format, sessions.expires_at FROM users JOIN notes ON notes.user_id = users.id JOIN sessions ON sessions.user_id = users.id LIMIT 0',
     timeout: 2500,
   });
 }

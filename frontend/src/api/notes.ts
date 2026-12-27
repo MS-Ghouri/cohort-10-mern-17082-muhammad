@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cleanHtml } from '../richText';
 
 const fields = z.object({
   id: z.number().int().positive(),
@@ -18,7 +19,9 @@ const pageSchema = z.object({
 });
 const detailSchema = z.object({
   status: z.literal('success'),
-  data: z.object({ note: fields.extend({ content: z.string() }) }),
+  data: z.object({
+    note: fields.extend({ content: z.string(), format: z.enum(['text', 'html']).default('text') }),
+  }),
 });
 export type NotePage = z.infer<typeof pageSchema>;
 export type Note = z.infer<typeof detailSchema>['data']['note'];
@@ -92,15 +95,21 @@ async function writeNote(
 
 export async function saveNote(
   sessionId: string,
-  draft: Pick<Note, 'title' | 'content'>,
+  draft: Pick<Note, 'title' | 'content' | 'format'>,
   id?: number,
 ) {
   const response = await writeNote(sessionId, id === undefined ? 'POST' : 'PUT', id, draft);
   const saved = detailSchema.parse(await response.json()).data.note;
+  // Browser and server serializers use different spellings for breaks and entities.
+  const sameContent =
+    draft.format === 'html'
+      ? cleanHtml(saved.content) === cleanHtml(draft.content)
+      : saved.content === draft.content;
   if (
     (id !== undefined && id !== saved.id) ||
     saved.title !== draft.title ||
-    saved.content !== draft.content
+    saved.format !== draft.format ||
+    !sameContent
   ) {
     throw new Error('Saved note does not match the draft');
   }

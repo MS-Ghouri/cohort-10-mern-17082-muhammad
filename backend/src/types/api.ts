@@ -8,10 +8,11 @@ export interface Note {
   id: number;
   title: string;
   content: string;
+  format: 'text' | 'html';
   createdAt: string;
   updatedAt: string;
 }
-export interface NoteSummary extends Omit<Note, 'content'> {
+export interface NoteSummary extends Omit<Note, 'content' | 'format'> {
   preview: string;
 }
 export interface PageMeta {
