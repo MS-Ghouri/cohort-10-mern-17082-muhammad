@@ -5,6 +5,7 @@ import type { NoteService } from './services/notes.js';
 import { accountRoutes } from './controllers/auth.js';
 import type { AuthService } from './services/auth.js';
 import { installApiDocs } from './config/apiDocs.js';
+import { BlockList, isIPv6 } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
@@ -28,10 +29,13 @@ export function createApp({ config, logger, healthCheck, auth, notes }: AppOptio
   app.disable('x-powered-by');
   if (config.NODE_ENV === 'production') {
     // The same-host proxy must overwrite X-Forwarded-For with its client address.
+    // Node matches IPv4-mapped IPv6 addresses against the same IPv4 rule.
+    const localProxy = new BlockList();
+    localProxy.addAddress('127.0.0.1');
+    localProxy.addAddress('::1', 'ipv6');
     app.set(
       'trust proxy',
-      (ip: string, hop: number) =>
-        hop === 0 && (ip === '127.0.0.1' || ip === '::ffff:127.0.0.1' || ip === '::1'),
+      (ip: string, hop: number) => hop === 0 && localProxy.check(ip, isIPv6(ip) ? 'ipv6' : 'ipv4'),
     );
   }
   app.use(
