@@ -52,12 +52,18 @@ Use MySQL 8.4 with UTC server time. Keep the database ports distinct. If a port 
 
 ## Accounts
 
-Run db:init and db:migrate before restarting the API for Phase 3. Visit /signup with fictional local details. Registration creates the user and first session in one transaction. Login and registration take you to /dashboard. Open /profile for your name, email, join date and note count. Log out to revoke only the current session. Use the same hostname throughout a browser session.
+Run db:init and db:migrate before restarting the API after a checkout change. Visit /signup with fictional local details. Registration creates the user and first session in one transaction. Login and registration take you to /dashboard. Open /profile for your name, email, join date and note count. Log out to revoke only the current session. Use the same hostname throughout a browser session.
 
 - Cookies use HttpOnly and SameSite=Lax with a one-day expiry. Set NODE_ENV=production and serve behind HTTPS with CLIENT_ORIGIN set to the exact frontend origin. Use one same-origin loopback /api reverse proxy. Production trusts only the first loopback hop. Restrict backend access to that proxy and have it replace X-Forwarded-For with the client address. Development additionally accepts the documented Vite loopback origins.
 - Authentication POST requests require a trusted Origin, X-Notesify set to web, and JSON within 8 KiB. Include the displayed profile’s sessionId in the JSON body on logout. A 409 means the cookie has changed. Refresh to confirm the active account. The local Swagger page is read-only for writes.
 - Registration and login share a limit of 10 requests per IP per 15 minutes in one Node process. Before deploying multiple instances, configure a shared limiter store and verified proxy address handling. Expired sessions are rejected immediately and cleaned in batches on new logins.
 - Phase 3 adds the sessions table with a foreign key to users. Removing that table invalidates sessions and breaks readiness. Back up data and deploy a compatible backend before any rollback.
+
+## Note editor and demo
+
+After migration 004, the database stores each note’s format. Earlier notes stay plain text, including any angle brackets. From the dashboard, open New note, enter a title and format a few paragraphs. Save, refresh, reopen the note, then edit it or confirm permanent deletion. The dashboard shows a plain preview and the newest edits first. Leaving a changed draft asks for confirmation. Drafts stay in memory until the editor closes or the session ends.
+
+The API accepts text or sanitized HTML and limits content to 1,000,000 characters including markup. Changing format requires a content value. For note writes send an allowed Origin, X-Notesify set to web, X-Notesify-Session from the current profile and a JSON body. Use an empty object for DELETE. The browser application supplies these values automatically.
 
 ## Checks and recovery
 

@@ -81,7 +81,7 @@ it('retries a failed request and validates the response', async () => {
   open();
   fireEvent.click(await screen.findByText('Try again'));
   fireEvent.click(await screen.findByText('Try again'));
-  await screen.findByText(note.title);
+  expect(await screen.findByText(note.title)).toBeVisible();
 });
 it('avoids calling a note empty when only the preview is blank', async () => {
   fetchApi.mockResolvedValueOnce(
@@ -114,7 +114,7 @@ it('offers recovery when a page is past the last note', async () => {
     .mockResolvedValueOnce(page(1));
   open('/dashboard?page=3');
   fireEvent.click(await screen.findByText('Go to first page'));
-  await screen.findByText('Page 1 of 2');
+  expect(await screen.findByText('Page 1 of 2')).toBeVisible();
 });
 
 describe('Editing notes', () => {
@@ -244,6 +244,28 @@ describe('Editing notes', () => {
       }),
     );
   });
+  it('rejects unsafe links and inserts a corrected address with Enter', async () => {
+    visit('/notes/new');
+    const editor = await screen.findByRole('textbox', { name: 'Note content' });
+    const address = screen.getByLabelText('Web or email address');
+    const dialog = address.closest('dialog')!;
+    // jsdom has no native modal behavior. Keep the shim on this dialog only.
+    Object.assign(dialog, {
+      showModal: () => dialog.setAttribute('open', ''),
+      close: () => dialog.removeAttribute('open'),
+    });
+    click('Link');
+    change('Web or email address', 'javascript:alert(1)');
+    click('Apply');
+    expect(address).toHaveAttribute('aria-invalid', 'true');
+    expect(editor.querySelector('a')).toBeNull();
+
+    change('Web or email address', ' https://example.org/notes ');
+    fireEvent.keyDown(address, { key: 'Enter' });
+    expect(dialog).not.toHaveAttribute('open');
+    expect(editor.querySelector('a')).toHaveAttribute('href', 'https://example.org/notes');
+    expect(editor).toHaveTextContent('https://example.org/notes');
+  });
   it('accepts equivalent HTML when the server normalizes line breaks', async () => {
     const original = { ...note, format: 'html', content: '<p>Rain<br>Sun</p>' };
     fetchApi
@@ -256,7 +278,7 @@ describe('Editing notes', () => {
     await screen.findByRole('textbox', { name: 'Note content' });
     change('Note title', 'Weather');
     click('Save note');
-    await screen.findByText('My notes');
+    expect(await screen.findByRole('heading', { name: 'My notes' })).toBeVisible();
   });
   it('warns before leaving, and discards only on confirmation', async () => {
     const confirm = jest

@@ -26,7 +26,10 @@
       "text",
       "lcovonly"
     ],
-    "excludeAfterRemap": true
+    "excludeAfterRemap": true,
+    "check-coverage": true,
+    "lines": 80,
+    "branches": 80
   },
   "dependencies": {
     "bcrypt": "6.0.0",

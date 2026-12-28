@@ -176,7 +176,8 @@ it('rechecks the session when the tab regains focus', async () => {
   open('/profile');
   await screen.findByText(profile.user.email);
   fireEvent.focus(window);
-  await screen.findByText(/Your session ended/);
+  expect(await screen.findByText(/Your session ended/)).toBeVisible();
+  expect(screen.queryByText(profile.user.email)).toBeNull();
 });
 it('retries only the profile after a successful signup and trims pasted email whitespace', async () => {
   open('/signup');
@@ -221,65 +222,50 @@ it('matches a trailing slash and refreshes the same user on focus', async () => 
     }),
   );
   fireEvent.focus(window);
-  await screen.findByText('River Smith');
+  expect(await screen.findByText('River Smith')).toBeVisible();
 });
 it('returns to login after signup when the profile cannot load', async () => {
-  try {
-    open('/signup');
-    await screen.findByLabelText('Full name');
-    type('Full name', profile.user.name);
-    type('Email address', profile.user.email);
-    type('Password', 'Letters123');
-    fetchApi
-      .mockResolvedValueOnce(response(201, profile))
-      .mockRejectedValueOnce(new Error('offline'));
-    submit();
-    fireEvent.click(await screen.findByText('Return to login'));
-    await screen.findByText('Welcome back');
-    expect(screen.queryByLabelText('Full name')).toBeNull();
-  } catch (error) {
-    screen.debug(screen.queryByRole('main') ?? undefined);
-    throw error;
-  }
+  open('/signup');
+  await screen.findByLabelText('Full name');
+  type('Full name', profile.user.name);
+  type('Email address', profile.user.email);
+  type('Password', 'Letters123');
+  fetchApi
+    .mockResolvedValueOnce(response(201, profile))
+    .mockRejectedValueOnce(new Error('offline'));
+  submit();
+  fireEvent.click(await screen.findByText('Return to login'));
+  await screen.findByText('Welcome back');
+  expect(screen.queryByLabelText('Full name')).toBeNull();
 });
 it('does not confirm logout when the browser no longer has the session', async () => {
-  try {
-    fetchApi.mockResolvedValueOnce(response(200, profile));
-    open('/profile');
-    fireEvent.click(await screen.findByText('Log out'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not confirm session revocation',
-    );
-  } catch (error) {
-    screen.debug(screen.queryByRole('main') ?? undefined);
-    throw error;
-  }
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  open('/profile');
+  fireEvent.click(await screen.findByText('Log out'));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Could not confirm session revocation',
+  );
 });
 it('ignores a delayed profile check after logout', async () => {
-  try {
-    fetchApi.mockResolvedValueOnce(response(200, profile));
-    open('/profile');
-    await screen.findByText(profile.user.email);
-    let finish!: (res: Response) => void;
-    const delayed = new Promise<Response>((resolve) => {
-      finish = resolve;
-    });
-    fetchApi.mockReturnValueOnce(delayed).mockResolvedValueOnce(response(200));
-    fireEvent.focus(window);
-    fireEvent.click(screen.getByText('Log out'));
-    await screen.findByText('Welcome back');
-    // Flush the JSON read, validation and React updates from the delayed request.
-    await act(async () => {
-      finish(response(200, profile));
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    });
-    expect(screen.getByText('Welcome back')).toBeVisible();
-    expect(screen.queryByText(profile.user.email)).toBeNull();
-    expect(fetchApi).toHaveBeenCalledTimes(3);
-  } catch (error) {
-    screen.debug(screen.queryByRole('main') ?? undefined);
-    throw error;
-  }
+  fetchApi.mockResolvedValueOnce(response(200, profile));
+  open('/profile');
+  await screen.findByText(profile.user.email);
+  let finish!: (res: Response) => void;
+  const delayed = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  fetchApi.mockReturnValueOnce(delayed).mockResolvedValueOnce(response(200));
+  fireEvent.focus(window);
+  fireEvent.click(screen.getByText('Log out'));
+  await screen.findByText('Welcome back');
+  // Flush the JSON read, validation and React updates from the delayed request.
+  await act(async () => {
+    finish(response(200, profile));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
+  expect(screen.getByText('Welcome back')).toBeVisible();
+  expect(screen.queryByText(profile.user.email)).toBeNull();
+  expect(fetchApi).toHaveBeenCalledTimes(3);
 });
 it('offers a way home for an unknown page', async () => {
   open('/missing');

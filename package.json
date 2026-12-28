@@ -18,19 +18,23 @@
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
-    "test:coverage": "npm run test:coverage --workspaces",
+    "test:coverage": "npm run test:coverage --workspaces && node scripts/coverage.mjs",
     "build": "npm run build --workspaces",
-    "format:check": "prettier --check backend frontend package.json tsconfig.base.json eslint.config.mjs .prettierrc.json .github/workflows/ci.yml",
-    "format": "prettier --write backend frontend package.json tsconfig.base.json eslint.config.mjs .prettierrc.json .github/workflows/ci.yml",
+    "format:check": "prettier --check backend frontend package.json tsconfig.base.json eslint.config.mjs .prettierrc.json .github/workflows/ci.yml scripts/coverage.mjs scripts/sonar.mjs",
+    "format": "prettier --write backend frontend package.json tsconfig.base.json eslint.config.mjs .prettierrc.json .github/workflows/ci.yml scripts/coverage.mjs scripts/sonar.mjs",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build",
     "db:init": "node backend/database/init-env.mjs",
     "db:up": "docker compose --env-file backend/.env up -d --wait",
     "db:stop": "docker compose --env-file backend/.env stop",
     "db:migrate": "npm run migrate -w backend",
-    "test:db": "npm run test:db -w backend"
+    "test:db": "npm run test:db -w backend",
+    "test:e2e": "playwright test --config backend/e2e/playwright.config.mjs",
+    "sonar": "node scripts/sonar.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@sonar/scan": "5.1.0",
     "concurrently": "10.1.0",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
@@ -49,6 +53,10 @@
   "overrides": {
     "glob": "15.0.9",
     "minimatch": "11.0.20",
-    "parse5": "8.1.1"
+    "parse5": "8.1.1",
+    "@sonar/scan": {
+      "axios": "1.23.0",
+      "node-forge": "1.4.6"
+    }
   }
 }

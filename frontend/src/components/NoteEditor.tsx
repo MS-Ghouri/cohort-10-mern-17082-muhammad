@@ -87,7 +87,6 @@ export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Prop
             aria-label="Note title"
             placeholder="Note title"
             ref={titleInput}
-            autoFocus
             dir="auto"
             value={title}
             readOnly={saving}
