@@ -69,7 +69,13 @@ describe('Authenticated accounts on MySQL', () => {
     expect(row?.password_hash).to.match(/^\$2[aby]\$11\$/);
     await noteRepository(pool, user.id).create({ title: 'Journal' });
     const me = await request(server).get('/api/users/me').set('Cookie', cookie).expect(200);
-    expect(me.body.data).to.deep.equal({ user, sessionId, expiresAt, noteCount: 1 });
+    expect(me.body.data).to.deep.equal({
+      user,
+      sessionId,
+      expiresAt,
+      noteCount: 1,
+      collections: ['Personal', 'Work', 'Ideas'],
+    });
     expect(me.headers['cache-control']).to.equal('no-store');
     const stale = await post(server, 'logout')
       .set('Cookie', cookie)

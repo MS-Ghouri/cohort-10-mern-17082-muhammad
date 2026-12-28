@@ -4,7 +4,11 @@
 
 Cohort 10 — MERN (NodeJS+ReactJS) assignment for Muhammad Shayan Ghouri
 
-Notesify is a React and Express application written in TypeScript. This milestone supports account registration, login, session restoration, logout and a profile with the user's note count. The dashboard lists the signed-in user's notes in grid or list view, with the latest edits first. Open a note to read the full text. New accounts start with an empty dashboard. Use New note to create a plain-text note. Open a saved note to edit or permanently delete it. Failed saves keep your draft in the open editor. Leaving a changed draft prompts for confirmation.
+Notesify is a private notes workspace built with React, Express, TypeScript and MySQL. Register or sign in to see your notes and profile. Your account starts with an empty dashboard.
+
+- Choose Text, Checklist, Idea, Journal or Meeting. Add formatting, insert an optional template or check off items directly in the reader.
+- Organize notes with collections, colors, pins and favorites. Search and filter before pagination, sort by title or last update, and switch between grid and list views.
+- Archive a note or move it to Trash to keep it recoverable. Restore returns it to active notes. Confirming Delete in the reader permanently removes the note. Failed saves keep the editor open with your draft.
 
 ## Run locally
 
@@ -22,7 +26,7 @@ Open [Notesify](http://localhost:5173). Register a test account, open your profi
 
 - `db:init` creates a private `backend/.env` with separate MySQL credentials and a random signing key. Keep it out of Git. See [backend settings](backend/.env.example) and [frontend settings](frontend/.env.example).
 - `db:up` starts MySQL 8.4 and waits for readiness. Development uses port 3307 and a persistent volume. Tests use port 3308, a separate account and temporary storage. Adjust the two ports in `backend/.env` if necessary.
-- `db:migrate` applies pending Knex migrations for users, notes and sessions. Run it after pulling schema changes. Back up existing data before migration. MySQL DDL can commit independently and the initial down migrations drop tables.
+- `db:migrate` applies pending Knex migrations for users, notes, sessions and collections. Migrations 004–006 preserve existing note text and add format, organization and checklist fields. Rolling back these columns loses the extra data. Run it after pulling schema changes. Back up existing data before migration. MySQL DDL can commit independently and the initial down migrations drop tables.
 - Stop the app with Ctrl+C and the databases with `npm run db:stop`. For the next run, start at `npm run db:up`. Keep the original database credentials with your local volume.
 
 ## Recovery
@@ -35,7 +39,7 @@ After a point-in-time restore, invalidate restored sessions before reopening tra
 
 ## API
 
-See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://127.0.0.1:5000/api/docs/). Routes marked planned are not available yet.
+See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://127.0.0.1:5000/api/docs/). See the [verification guide](docs/testing.md) for browser tests and local SonarQube analysis.
 
 | Method and path | Behavior |
 | --- | --- |
@@ -43,15 +47,16 @@ See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://
 | GET /api/health | Checks the migrated tables and returns 503 if unavailable |
 | POST /api/auth/register | Creates an account and the initial session |
 | POST /api/auth/login | Checks credentials and sets the session cookie |
-| GET /api/users/me | Returns the signed-in user's public details, note count and session expiry |
+| GET /api/users/me | Returns the signed-in user's public details, collections, active note count and session expiry |
 | GET /api/notes?page=1&limit=10 | Lists only your notes, with previews and pagination. Maximum 50 per page. |
 | GET /api/notes/{id} | Reads your note. Missing or inaccessible notes return 404. |
-| POST /api/notes | Creates a note with a trimmed title and optional text. Returns 201. |
-| PUT /api/notes/{id} | Updates the supplied title or content of your note. |
+| POST /api/notes/collections | Creates a private collection. Returns 204. |
+| POST /api/notes | Creates a plain or sanitized rich-text note. Returns 201. |
+| PUT /api/notes/{id} | Updates supplied note fields, including checklist items or state. |
 | DELETE /api/notes/{id} | Permanently deletes your note. Returns 204. |
 | POST /api/auth/logout | Revokes this session and clears its cookie |
 
-Note writes require a trusted Origin, X-Notesify set to web, X-Notesify-Session set to the current profile sessionId and a JSON body. Supply an empty JSON object for deletion. Use a title of 1 to 255 characters and up to 1,000,000 characters of text. Creation and editing accept up to 6 MiB of JSON. Deletion accepts up to 1 KiB.
+Note writes require a trusted Origin, X-Notesify set to web, X-Notesify-Session set to the current profile sessionId and a JSON body. Supply an empty JSON object for deletion. Use a title of 1 to 255 characters and up to 1,000,000 characters including serialized markup. Creation and editing accept up to 6 MiB of JSON. Deletion accepts up to 1 KiB.
 
 Account writes require a trusted browser Origin, the `X-Notesify` header set to `web`, and a JSON body up to 8 KiB. Send the displayed profile’s `sessionId` in the logout JSON body. This identifier alone cannot authenticate a request. Refresh on a 409 response. Registration and login share a limit of 10 requests per IP in 15 minutes. Sessions expire after 24 hours.
 
@@ -63,7 +68,9 @@ For deployment, configure HTTPS, `NODE_ENV=production`, the exact `CLIENT_ORIGIN
 | --- | --- |
 | `npm test` | Database-independent backend and frontend tests |
 | `npm run test:db` | Migrations, account flows, ownership and pagination on the isolated MySQL service |
-| `npm run check` | ESLint, formatting, TypeScript, all tests with coverage, and both production builds |
+| `npm run check` | ESLint, formatting, TypeScript, unit and integration tests with coverage, and both production builds |
+| `npm run test:e2e` | After building, run both browser journeys with a test browser installed |
+| `npm run sonar` | Send coverage and code to a configured local SonarQube server |
 | `npm run build` | Compiled backend and frontend assets |
 
 Start the test service before running database tests or the full check. The GitHub Actions workflow provisions its own temporary MySQL service.

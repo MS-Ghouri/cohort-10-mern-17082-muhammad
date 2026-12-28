@@ -6,6 +6,7 @@ import type { Session } from '../services/auth.js';
 import type { NoteService } from '../services/notes.js';
 import { requireTrustedWrite } from '../middleware/auth.js';
 import {
+  collectionSchema,
   createNoteSchema,
   updateNoteSchema,
   listNotesQuerySchema,
@@ -59,6 +60,19 @@ export function noteRoutes(notes: NoteService, logger: Logger, origins: string[]
   // Up to one million characters, including multibyte text and JSON escapes.
   const trusted = requireTrustedWrite(origins);
   const parseNote = json({ limit: '6mb' });
+  router.post(
+    '/collections',
+    trusted,
+    sameTab,
+    json({ limit: '1kb' }),
+    validate('body', collectionSchema),
+    async (req, res) => {
+      const { userId }: Session = res.locals.session;
+      await notes.addCollection(userId, res.locals.body.name);
+      logger.info({ requestId: req.id, userId }, 'Created collection');
+      res.status(204).end();
+    },
+  );
   const validId = validate('params', noteIdParamSchema);
   router.post(
     '/',

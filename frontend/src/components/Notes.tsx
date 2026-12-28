@@ -1,19 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import {
-  ArrowLeft,
-  Plus,
-  Pencil,
-  ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  Clock3,
-  LayoutGrid,
-  List,
-  NotebookPen,
-  RefreshCw,
-} from 'lucide-react';
+import { ArrowLeft, Pencil, BookOpen, RefreshCw } from 'lucide-react';
+import { Dashboard, Actions, NoteTags } from './Dashboard';
+import { changeNote, NoteWriteError, type WorkspaceData } from '../api/notes';
 import { NoteReadError, readNotes, type Note, type NotePage } from '../api/notes';
+import { cleanHtml } from '../richText';
 import { NoteEditor } from './NoteEditor';
 import { DeleteNote } from './DeleteNote';
 
@@ -21,7 +12,8 @@ interface Props {
   creating: boolean;
   editing: boolean;
   onCount: (total: number) => void;
-  name: string;
+  collections: string[];
+  onWorkspace: (data: WorkspaceData) => void;
   sessionId: string;
   onExpired: () => void;
 }
@@ -38,59 +30,73 @@ function timestamp(iso: string) {
     </time>
   );
 }
-function dashboard(page: number, rows: boolean) {
-  const search = new URLSearchParams();
-  if (page > 1) search.set('page', String(page));
-  if (rows) search.set('view', 'list');
-  return '/dashboard' + (search.size ? '?' + search.toString() : '');
-}
-
 export function Notes(props: Props) {
   const { id } = useParams();
   const [search] = useSearchParams();
   const raw = search.get('page') ?? '1';
   const page = /^[1-9]\d{0,9}$/.test(raw) && Number(raw) <= 4294967295 ? Number(raw) : 1;
   const rows = search.get('view') === 'list';
+  const options = new URLSearchParams(search);
+  options.delete('page');
+  options.delete('view');
+  const filters = options.size ? '&' + options.toString() : '';
+  const url = '/dashboard' + (search.size ? '?' + search.toString() : '');
+  const afterSave = rows ? '/dashboard?view=list' : '/dashboard';
   if (props.creating)
     return (
       <NoteEditor
         key={props.sessionId}
         sessionId={props.sessionId}
         onExpired={props.onExpired}
-        back={dashboard(page, rows)}
-        afterSave={dashboard(1, rows)}
+        back={url}
+        collections={props.collections}
+        afterSave={afterSave}
       />
     );
   return (
     <NotesView
-      key={[props.sessionId, page, id].join(':')}
+      key={JSON.stringify([props.sessionId, page, id, filters, props.editing])}
+      url={url}
+      afterSave={afterSave}
+      filters={filters}
       {...props}
       id={id}
       page={page}
-      rows={rows}
     />
   );
 }
 
 function NotesView({
-  name,
+  collections,
+  onWorkspace,
   sessionId,
   onExpired,
   onCount,
   editing,
   id,
   page,
-  rows,
-}: Props & { id: string | undefined; page: number; rows: boolean }) {
+  filters,
+  url,
+  afterSave,
+}: Props & {
+  id: string | undefined;
+  page: number;
+  filters: string;
+  url: string;
+  afterSave: string;
+}) {
   const [result, setResult] = useState<NotePage | Note | NoteReadError>();
   const [attempt, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    readNotes(page, id, sessionId, signal)
+    readNotes(page, id, sessionId, signal, filters)
       .then((value) => {
         if (signal.aborted) return;
-        if ('meta' in value) onCount(value.meta.total);
+        if ('meta' in value) {
+          onCount(value.workspace?.all ?? value.meta.total);
+          if (value.workspace) onWorkspace(value.workspace);
+        }
         setResult(value);
       })
       .catch((error: NoteReadError) => {
@@ -99,10 +105,10 @@ function NotesView({
         else setResult(error);
       });
     return () => controller.abort();
-  }, [id, page, sessionId, attempt, onExpired, onCount]);
+  }, [id, page, sessionId, attempt, onExpired, onCount, filters, onWorkspace]);
 
   const back = (
-    <Link className="back-link" to={dashboard(page, rows)}>
+    <Link className="back-link" to={url}>
       <ArrowLeft size={18} />
       Back to notes
     </Link>
@@ -137,16 +143,16 @@ function NotesView({
       </main>
     );
   }
-  const url = dashboard(page, rows);
   const suffix = url.slice('/dashboard'.length);
   if ('content' in result) {
-    if (editing)
+    if (editing && result.state !== 'trash')
       return (
         <NoteEditor
           note={result}
           sessionId={sessionId}
           back={url}
-          afterSave={dashboard(1, rows)}
+          afterSave={afterSave}
+          collections={collections}
           onExpired={onExpired}
         />
       );
@@ -159,115 +165,112 @@ function NotesView({
               note={result}
               sessionId={sessionId}
               onExpired={onExpired}
-              afterDelete={dashboard(1, rows)}
+              afterDelete={afterSave}
             />
-            <Link className="primary" to={'/notes/' + result.id + '/edit' + suffix}>
-              <Pencil size={16} aria-hidden />
-              Edit
-            </Link>
+            {result.state !== 'trash' && (
+              <Link className="primary" to={'/notes/' + result.id + '/edit' + suffix}>
+                <Pencil size={16} aria-hidden />
+                Edit
+              </Link>
+            )}
           </div>
         </div>
-        <article>
+        <article className={'entry tone-' + result.color}>
+          <div className="entry-bar">
+            <NoteTags note={result} />
+            <Actions
+              note={result}
+              sessionId={sessionId}
+              onExpired={onExpired}
+              reload={() => retry((n) => n + 1)}
+            />
+          </div>
           <h1 dir="auto">{result.title}</h1>
           <div className="note-dates">
             Updated {timestamp(result.updatedAt)} · Created {timestamp(result.createdAt)}
           </div>
-          <p dir="auto">{result.content || 'This note is empty.'}</p>
+          {result.kind === 'checklist' && (
+            <Checklist
+              key={result.updatedAt}
+              note={result}
+              sessionId={sessionId}
+              onExpired={onExpired}
+            />
+          )}
+          {result.kind === 'checklist' && !result.content ? null : result.format === 'html' &&
+            result.content ? (
+            <div
+              className="rich-content reading"
+              dir="auto"
+              dangerouslySetInnerHTML={{ __html: cleanHtml(result.content) }}
+            />
+          ) : (
+            <p className="reading plain-content" dir="auto">
+              {result.content || 'This note is empty.'}
+            </p>
+          )}
         </article>
       </main>
     );
   }
-  const { total, totalPages } = result.meta;
-
   return (
-    <main className="dashboard">
-      <section className="notes-hero">
-        <p className="kicker">Your daily notes keeper</p>
-        <h1>
-          Welcome, {name.split(' ')[0]}
-          <span>.</span>
-        </h1>
-      </section>
-      <div className="notes-heading">
-        <h2>My notes</h2>
-        <span className="notes-count">
-          {total} saved {total === 1 ? 'note' : 'notes'}
-        </span>
-        {total > 0 && (
-          <div className="view-choice">
-            <span>
-              <Clock3 size={15} />
-              Last edited
-            </span>
-            <Link
-              to={dashboard(page, false)}
-              aria-label="Grid view"
-              aria-current={!rows ? 'true' : undefined}
-            >
-              <LayoutGrid size={18} />
-            </Link>
-            <Link
-              to={dashboard(page, true)}
-              aria-label="List view"
-              aria-current={rows ? 'true' : undefined}
-            >
-              <List size={20} />
-            </Link>
-          </div>
-        )}
-        <Link to={'/notes/new' + suffix} className="primary new-note">
-          <Plus size={18} aria-hidden />
-          New note
-        </Link>
-      </div>
-      {total === 0 ? (
-        <div className="empty">
-          <NotebookPen aria-hidden size={42} strokeWidth={1.4} />
-          <h2>No notes yet</h2>
-          <p>Your notes will appear here.</p>
-        </div>
-      ) : !result.data.length ? (
-        <div className="notes-state">
-          <p>This page is empty.</p>
-          <Link to={dashboard(1, rows)}>Go to first page</Link>
-        </div>
-      ) : (
-        <>
-          <ul className={rows ? 'note-grid note-rows' : 'note-grid'}>
-            {result.data.map((note) => (
-              <li key={note.id}>
-                <Link className="note-card" to={'/notes/' + note.id + suffix}>
-                  <h3 dir="auto">{note.title}</h3>
-                  <p dir="auto">{note.preview || 'No preview available'}</p>
-                  <div>
-                    {timestamp(note.updatedAt)}
-                    <ArrowUpRight size={18} aria-hidden />
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {totalPages > 1 && (
-            <nav className="pages" aria-label="Notes pages">
-              {page > 1 && (
-                <Link to={dashboard(page - 1, rows)}>
-                  <ArrowLeft size={16} />
-                  Previous
-                </Link>
-              )}
-              <span>
-                Page {page} of {totalPages}
-              </span>
-              {page < totalPages && (
-                <Link to={dashboard(page + 1, rows)}>
-                  Next
-                  <ArrowRight size={16} />
-                </Link>
-              )}
-            </nav>
-          )}
-        </>
-      )}
-    </main>
+    <Dashboard
+      result={result}
+      sessionId={sessionId}
+      onExpired={onExpired}
+      reload={() => retry((n) => n + 1)}
+    />
+  );
+}
+function Checklist({
+  note,
+  sessionId,
+  onExpired,
+}: {
+  note: Note;
+  sessionId: string;
+  onExpired: () => void;
+}) {
+  const [items, setItems] = useState(note.tasks);
+  const [pendingIndex, setPendingIndex] = useState<number | null>(null);
+  // Keep the last confirmed tasks intact until the server acknowledges the change.
+  function toggled(index: number | null) {
+    return items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
+  }
+  const visible = pendingIndex === null ? items : toggled(pendingIndex);
+  const [failed, setFailed] = useState(false);
+  async function toggle(index: number) {
+    if (pendingIndex !== null) return;
+    setPendingIndex(index);
+    setFailed(false);
+    const tasks = toggled(index);
+    try {
+      const saved = await changeNote(sessionId, note.id, { kind: 'checklist', tasks });
+      setItems(saved.tasks);
+    } catch (error) {
+      if (error instanceof NoteWriteError && error.status === 401) onExpired();
+      else setFailed(true);
+    } finally {
+      setPendingIndex(null);
+    }
+  }
+  return (
+    <div className="tasks">
+      <small>
+        {visible.filter((t) => t.done).length} of {items.length} complete
+      </small>
+      {visible.map((task, i) => (
+        <label key={i}>
+          <input
+            type="checkbox"
+            checked={task.done}
+            disabled={pendingIndex !== null || note.state === 'trash'}
+            onChange={() => toggle(i)}
+          />
+          <span>{task.text}</span>
+        </label>
+      ))}
+      {failed && <p role="alert">Couldn’t update this item. Try again.</p>}
+    </div>
   );
 }

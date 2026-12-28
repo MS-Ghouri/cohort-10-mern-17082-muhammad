@@ -4,66 +4,167 @@ import type { Note } from '../types/api.js';
 
 interface NoteRow extends RowDataPacket {
   id: number;
-  user_id: number;
   title: string;
   content: string | null;
+  content_format: Note['format'];
   created_at: Date;
   updated_at: Date;
+  category: string;
+  color: Note['color'];
+  kind: Note['kind'];
+  pinned: number;
+  favorite: number;
+  lifecycle: Note['state'];
+  tasks: Note['tasks'] | null;
 }
+const columns =
+  'id,title,content_format,category,color,kind,pinned,favorite,lifecycle,tasks,created_at,updated_at';
 function toNote(row: NoteRow): Note {
   return {
     id: row.id,
     title: row.title,
     content: row.content ?? '',
+    format: row.content_format,
+    category: row.category,
+    color: row.color,
+    kind: row.kind,
+    pinned: !!row.pinned,
+    favorite: !!row.favorite,
+    state: row.lifecycle,
+    tasks: row.tasks ?? [],
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
 }
-
-// Supply the authenticated user's ID separately from the validated note body.
+// Build the page and its total with identical predicates. User text only enters as bound data.
+function filters(userId: number, query: Partial<PageQuery>) {
+  const { section, kind, category, q } = query;
+  const conditions = ['user_id=?', 'lifecycle=?'];
+  const args: (string | number)[] = [
+    userId,
+    section === 'archive' || section === 'trash' ? section : 'active',
+  ];
+  if (section === 'favorites') conditions.push('favorite=1');
+  if (category) {
+    conditions.push('category=?');
+    args.push(category);
+  }
+  if (kind) {
+    conditions.push('kind=?');
+    args.push(kind);
+  }
+  if (q) {
+    conditions.push(`(LOCATE(?,title)>0 OR LOCATE(?,CASE WHEN content_format='html' THEN
+ REPLACE(REGEXP_REPLACE(content,'<[^>]*>',''),'&amp;','&') ELSE content END)>0
+ OR LOCATE(LOWER(?),LOWER(JSON_UNQUOTE(JSON_EXTRACT(tasks,'$[*].text'))))>0)`);
+    args.push(q, q, q);
+  }
+  return { where: conditions.join(' AND '), args };
+}
 export function noteRepository(db: Pool, userId: number) {
   return {
+    async addCollection(name: string) {
+      await db.execute(
+        'INSERT INTO collections(user_id,name) VALUES (?,?) ON DUPLICATE KEY UPDATE name=name',
+        [userId, name],
+      );
+    },
+    async workspace() {
+      const [rows] = await db.execute<RowDataPacket[]>(
+        `SELECT category, COUNT(CASE WHEN lifecycle='active' THEN 1 END) AS active,
+ COUNT(CASE WHEN lifecycle='active' AND favorite THEN 1 END) AS favorites,
+ COUNT(CASE WHEN lifecycle='archive' THEN 1 END) AS archived,
+ COUNT(CASE WHEN lifecycle='trash' THEN 1 END) AS trashed
+ FROM notes WHERE user_id=? GROUP BY category`,
+        [userId],
+      );
+      const [custom] = await db.execute<RowDataPacket[]>(
+        'SELECT name FROM collections WHERE user_id=? ORDER BY name',
+        [userId],
+      );
+      const total = (key: string) => rows.reduce((sum, row) => sum + Number(row[key]), 0);
+      const names = new Set<string>([
+        'Personal',
+        'Work',
+        'Ideas',
+        ...custom.map((r) => r.name),
+        ...rows.map((r) => r.category),
+      ]);
+      return {
+        collections: [...names],
+        all: total('active'),
+        favorites: total('favorites'),
+        archive: total('archived'),
+        trash: total('trashed'),
+      };
+    },
     async create(input: CreateNoteInput) {
       const [result] = await db.execute<ResultSetHeader>(
-        'INSERT INTO notes (user_id,title,content) VALUES (?,?,?)',
-        [userId, input.title, input.content ?? null],
+        'INSERT INTO notes(user_id,title,content,content_format,category,color,kind,pinned,favorite,tasks) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [
+          userId,
+          input.title,
+          input.content ?? null,
+          input.format ?? 'text',
+          input.category ?? 'Personal',
+          input.color ?? 'ivory',
+          input.kind ?? 'text',
+          input.pinned ?? false,
+          input.favorite ?? false,
+          JSON.stringify(input.tasks ?? []),
+        ],
       );
       return result.insertId;
     },
     async find(id: number) {
       const [rows] = await db.execute<NoteRow[]>(
-        'SELECT id,user_id,title,content,created_at,updated_at FROM notes WHERE user_id = ? AND id = ?',
+        `SELECT ${columns},content FROM notes WHERE user_id=? AND id=?`,
         [userId, id],
       );
       return rows[0] && toNote(rows[0]);
     },
-    async list({ page, limit }: PageQuery) {
-      // Only fetch a bounded prefix for dashboard summaries. Detail reads use find().
+    async list(query: PageQuery) {
+      const { where, args } = filters(userId, query);
+      const order = query.sort === 'title' ? 'title ASC,id ASC' : 'updated_at DESC,id DESC';
       const [rows] = await db.execute<NoteRow[]>(
-        `SELECT id,user_id,title,LEFT(content,1024) AS content,created_at,updated_at FROM notes
-         WHERE user_id = ? ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?`,
-        [userId, String(limit), String((page - 1) * limit)],
+        `SELECT ${columns},LEFT(content,1024) AS content FROM notes WHERE ${where} ORDER BY pinned DESC,${order} LIMIT ? OFFSET ?`,
+        [...args, String(query.limit), String((query.page - 1) * query.limit)],
       );
       return rows.map(toNote);
     },
-    async count() {
+    async count(query?: PageQuery) {
+      const { where, args } = filters(userId, query ?? {});
       const [rows] = await db.execute<(RowDataPacket & { total: number })[]>(
-        'SELECT COUNT(*) AS total FROM notes WHERE user_id = ?',
-        [userId],
+        `SELECT COUNT(*) AS total FROM notes WHERE ${where}`,
+        args,
       );
       return rows[0]?.total ?? 0;
     },
     async update(id: number, input: UpdateNoteInput) {
       const [result] = await db.execute<ResultSetHeader>(
-        `UPDATE notes SET title=COALESCE(?,title), content=COALESCE(?,content)
-         WHERE user_id = ? AND id = ?`,
-        [input.title ?? null, input.content ?? null, userId, id],
+        `UPDATE notes SET title=COALESCE(?,title),content=COALESCE(?,content),content_format=COALESCE(?,content_format),
+ category=COALESCE(?,category),color=COALESCE(?,color),kind=COALESCE(?,kind),pinned=COALESCE(?,pinned),favorite=COALESCE(?,favorite),lifecycle=COALESCE(?,lifecycle),tasks=COALESCE(CAST(? AS JSON),tasks)
+ WHERE user_id=? AND id=?`,
+        [
+          input.title ?? null,
+          input.content ?? null,
+          input.content === undefined ? null : (input.format ?? 'text'),
+          input.category ?? null,
+          input.color ?? null,
+          input.kind ?? null,
+          input.pinned ?? null,
+          input.favorite ?? null,
+          input.state ?? null,
+          input.tasks ? JSON.stringify(input.tasks) : null,
+          userId,
+          id,
+        ],
       );
       return result.affectedRows === 1;
     },
     async remove(id: number) {
       const [result] = await db.execute<ResultSetHeader>(
-        'DELETE FROM notes WHERE user_id = ? AND id = ?',
+        'DELETE FROM notes WHERE user_id=? AND id=?',
         [userId, id],
       );
       return result.affectedRows === 1;

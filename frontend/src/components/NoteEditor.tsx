@@ -1,26 +1,53 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { Link, useBeforeUnload, useBlocker, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
+import { NoteOptions, TaskEditor } from './NoteOptions';
+import { kinds, type Organization } from '../api/notes';
+import { Link, useSearchParams, useBeforeUnload, useBlocker, useNavigate } from 'react-router-dom';
 import { Check, Feather } from 'lucide-react';
 import { saveNote, NoteWriteError, type Note } from '../api/notes';
 
+const RichEditor = lazy(() => import('./RichEditor'));
+
 interface Props {
   note?: Note;
+  collections: string[];
   sessionId: string;
   back: string;
   afterSave: string;
   onExpired: () => void;
 }
 
-export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Props) {
+export function NoteEditor({ note, collections, sessionId, back, afterSave, onExpired }: Props) {
+  const [params] = useSearchParams();
+  const initial: Organization = {
+    kind: note?.kind ?? kinds.find((k) => k === params.get('kind')) ?? 'text',
+    category: note?.category ?? collections.find((c) => c === params.get('category')) ?? 'Personal',
+    color: note?.color ?? 'ivory',
+    pinned: note?.pinned ?? false,
+    favorite: note?.favorite ?? params.get('section') === 'favorites',
+    tasks: note?.tasks ?? [],
+  };
+  const [options, setOptions] = useState(initial);
+  const settingsChanged = JSON.stringify(options) !== JSON.stringify(initial);
+  const customized =
+    settingsChanged ||
+    (!note && (initial.kind !== 'text' || initial.category !== 'Personal' || initial.favorite));
+
   const [title, setTitle] = useState(note?.title ?? '');
-  const [content, setContent] = useState(note?.content ?? '');
+  const [editedHtml, setEditedHtml] = useState<string>();
+  const content = editedHtml ?? note?.content ?? '';
+  const format = editedHtml === undefined && note ? note.format : 'html';
+  const bodyText = format === 'html' ? content.replace(/<[^<>]+>/gu, ' ') : content;
+  const wordCount = [bodyText, ...options.tasks.map((item) => item.text)].reduce(
+    (count, text) => count + (text.match(/\S+/gu)?.length ?? 0),
+    0,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [attempted, setAttempted] = useState(false);
-  const titleInput = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLTextAreaElement>(null);
   const saved = useRef(false);
   const navigate = useNavigate();
-  const dirty = title !== (note?.title ?? '') || content !== (note?.content ?? '');
+  const dirty = settingsChanged || title !== (note?.title ?? '') || editedHtml !== undefined;
   const titleLength = Array.from(title.trim()).length;
   const titleError =
     titleLength > 255
@@ -47,7 +74,12 @@ export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Prop
     setSaving(true);
     setError('');
     try {
-      await saveNote(sessionId, { title: title.trim(), content }, note?.id);
+      const tasks = options.tasks.map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text);
+      await saveNote(
+        sessionId,
+        { title: title.trim(), content, format, ...(customized ? { ...options, tasks } : {}) },
+        note?.id,
+      );
       saved.current = true;
       void navigate(afterSave, { replace: true });
     } catch (reason) {
@@ -77,12 +109,18 @@ export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Prop
             </button>
           </div>
         </div>
-        <div className="paper">
-          <input
+        <div className={'paper tone-' + options.color}>
+          <NoteOptions
+            value={options}
+            update={setOptions}
+            collections={collections}
+            disabled={saving}
+          />
+          <textarea
+            rows={1}
             aria-label="Note title"
             placeholder="Note title"
             ref={titleInput}
-            autoFocus
             dir="auto"
             value={title}
             readOnly={saving}
@@ -95,21 +133,26 @@ export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Prop
               {titleError}
             </p>
           )}
-          <textarea
-            aria-label="Note content"
-            placeholder="Start writing…"
-            dir="auto"
-            value={content}
-            readOnly={saving}
-            aria-invalid={tooLong}
-            onChange={(e) => setContent(e.target.value)}
-          />
+          {options.kind === 'checklist' && (
+            <TaskEditor value={options} update={setOptions} disabled={saving} />
+          )}
+          <Suspense fallback={<p role="status">Opening editor…</p>}>
+            <RichEditor
+              kind={options.kind}
+              note={note}
+              disabled={saving}
+              onChange={setEditedHtml}
+            />
+          </Suspense>
           {tooLong && (
             <p className="write-error" role="alert">
-              Keep the note within 1,000,000 characters.
+              Keep the note within 1,000,000 characters including formatting.
             </p>
           )}
           <div className="paper-status" role="status">
+            <span>
+              {wordCount} {wordCount === 1 ? 'word' : 'words'}
+            </span>
             {saving
               ? 'Saving…'
               : dirty
