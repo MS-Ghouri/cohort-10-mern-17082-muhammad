@@ -10,10 +10,39 @@ export default function App() {
   const navigate = useNavigate();
   const [account, setAccount] = useState<Account | null>();
   const signOutChannel = useRef<BroadcastChannel | null>(null);
+  const activeSession = useRef<string | undefined>(undefined);
+  const signedOut = useRef(new Set<string>());
+  const [logoutError, setLogoutError] = useState('');
   const [expired, setExpired] = useState(false);
   const [pending, setPending] = useState<SignedIn | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const endSession = useCallback((id: string, expired: boolean, error = '') => {
+    if (activeSession.current !== id) return;
+    activeSession.current = undefined;
+    setLogoutError(error);
+    setExpired(expired);
+    setAccount(null);
+  }, []);
+  const sessionId = account?.sessionId;
+  const expire = useCallback(() => {
+    if (sessionId) endSession(sessionId, true);
+  }, [sessionId, endSession]);
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel('notesify:sign-out');
+    signOutChannel.current = channel;
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      if (typeof event.data !== 'string') return;
+      // A profile request can finish after a sibling has revoked that session.
+      if (!activeSession.current) signedOut.current.add(event.data);
+      endSession(event.data, true);
+    };
+    return () => {
+      channel.close();
+      signOutChannel.current = null;
+    };
+  }, [endSession]);
   useEffect(() => {
     if (account !== undefined) return;
     const controller = new AbortController();
@@ -23,6 +52,12 @@ export default function App() {
       .then(() => currentAccount(signal))
       .then((result) => {
         if (signal.aborted) return;
+        if (result && signedOut.current.has(result.sessionId)) {
+          setPending(null);
+          setExpired(true);
+          setAccount(null);
+          return;
+        }
         if (
           pending &&
           (pending.user.id !== result?.user.id || pending.sessionId !== result.sessionId)
@@ -31,6 +66,8 @@ export default function App() {
           return;
         }
         setPending(null);
+        signedOut.current.clear();
+        activeSession.current = result?.sessionId;
         setAccount(result);
       })
       .catch(() => {
@@ -43,20 +80,8 @@ export default function App() {
       current && current.noteCount !== total ? { ...current, noteCount: total } : current,
     );
   }, []);
-  const expire = useCallback(() => {
-    setExpired(true);
-    setAccount(null);
-  }, []);
   useEffect(() => {
     if (!account) return;
-    // Clear already-rendered notes in sibling tabs, but leave newer sessions alone.
-    if (typeof BroadcastChannel !== 'undefined') {
-      const channel = new BroadcastChannel('notesify:sign-out');
-      signOutChannel.current = channel;
-      channel.onmessage = (event: MessageEvent<unknown>) => {
-        if (event.data === account.sessionId) expire();
-      };
-    }
     const timeout = window.setTimeout(
       expire,
       Math.max(0, Date.parse(account.expiresAt) - Date.now()),
@@ -69,7 +94,8 @@ export default function App() {
       currentAccount(signal)
         .then((latest) => {
           if (signal.aborted || request !== verification) return;
-          if (latest?.user.id !== account.user.id) expire();
+          if (latest?.user.id !== account.user.id || latest.sessionId !== account.sessionId)
+            expire();
           else setAccount((current) => (current === account ? latest : current));
         })
         .catch(() => {
@@ -78,8 +104,6 @@ export default function App() {
     };
     window.addEventListener('focus', verify);
     return () => {
-      signOutChannel.current?.close();
-      signOutChannel.current = null;
       clearTimeout(timeout);
       controller.abort();
       window.removeEventListener('focus', verify);
@@ -135,8 +159,10 @@ export default function App() {
         key={mode}
         mode={mode}
         expired={expired}
+        logoutError={logoutError}
         onSuccess={(user) => {
           setExpired(false);
+          setLogoutError('');
           setAccount(undefined);
           setPending(user);
         }}
@@ -147,10 +173,9 @@ export default function App() {
       account={account}
       onCount={onCount}
       onExpired={expire}
-      onLogout={() => {
+      onLogout={(error) => {
         signOutChannel.current?.postMessage(account.sessionId);
-        setExpired(false);
-        setAccount(null);
+        endSession(account.sessionId, false, error);
       }}
     />
   ) : (

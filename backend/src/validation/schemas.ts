@@ -53,7 +53,10 @@ function validTasks(input: { kind?: string | undefined; tasks?: unknown[] | unde
 export const createNoteSchema = noteFields.refine(validTasks, 'Tasks require a checklist');
 export const updateNoteSchema = noteFields
   .partial()
-  .extend({ state: z.enum(['active', 'archive', 'trash']).optional() })
+  .extend({
+    expectedRevision: z.number().int().positive().max(4294967295).optional(),
+    state: z.enum(['active', 'archive', 'trash']).optional(),
+  })
   .refine(validTasks, 'Tasks require a checklist')
   .refine(
     (input) => input.kind === undefined || input.tasks !== undefined,
@@ -63,7 +66,10 @@ export const updateNoteSchema = noteFields
     (value) => value.format === undefined || value.content !== undefined,
     'Supply content when changing format',
   )
-  .refine((value) => Object.keys(value).length > 0, 'Provide changes');
+  .refine(
+    (value) => Object.keys(value).some((key) => key !== 'expectedRevision'),
+    'Provide changes',
+  );
 const positiveInteger = z
   .string()
   .regex(/^[1-9][0-9]{0,9}$/)

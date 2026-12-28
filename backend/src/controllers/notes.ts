@@ -59,7 +59,7 @@ export function noteRoutes(notes: NoteService, logger: Logger, origins: string[]
   };
   // Up to one million characters, including multibyte text and JSON escapes.
   const trusted = requireTrustedWrite(origins);
-  const parseNote = json({ limit: '6mb' });
+  const parseNote = json({ limit: '12mb' });
   router.post(
     '/collections',
     trusted,

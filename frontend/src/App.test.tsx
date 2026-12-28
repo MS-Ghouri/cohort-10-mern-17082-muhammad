@@ -144,6 +144,7 @@ it('shows a failed login, then allows a retry', async () => {
   fetchApi.mockRejectedValueOnce(new Error('offline'));
   fireEvent.click(screen.getByText('Log out'));
   expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t log out/);
+  expect(screen.queryByText('No notes yet')).toBeNull();
 });
 it('clears an expired session', async () => {
   fetchApi.mockResolvedValueOnce(
@@ -166,10 +167,68 @@ it('clears visible private data when another tab signs out of this session', asy
     act(() => channel.onmessage(new MessageEvent('message', { data: profile.sessionId })));
     await screen.findByText(/Your session ended/);
     expect(screen.queryByText(profile.user.email)).toBeNull();
-    expect(channel.close).toHaveBeenCalled();
+    expect(channel.close).not.toHaveBeenCalled();
   } finally {
     globalThis.BroadcastChannel = original;
   }
+});
+it.each([true, false])(
+  'checks sign-out broadcasts during restoration (same session %s)',
+  async (same) => {
+    const original = globalThis.BroadcastChannel;
+    const channel = { close: jest.fn(), onmessage: (_event: MessageEvent) => {} };
+    globalThis.BroadcastChannel = jest.fn().mockImplementation(() => channel);
+    try {
+      let finish!: (r: Response) => void;
+      fetchApi.mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const view = open('/profile');
+      await waitFor(() => expect(fetchApi).toHaveBeenCalled());
+      act(() =>
+        channel.onmessage(
+          new MessageEvent('message', { data: same ? profile.sessionId : 'different' }),
+        ),
+      );
+      await act(async () => finish(response(200, profile)));
+      if (same) {
+        await screen.findByText('Welcome back');
+        expect(screen.queryByText(profile.user.email)).toBeNull();
+      } else await screen.findByText(profile.user.email);
+      view.unmount();
+      expect(channel.close).toHaveBeenCalled();
+    } finally {
+      globalThis.BroadcastChannel = original;
+    }
+  },
+);
+it('protects a replacement session from an old write returning 401', async () => {
+  fetchApi.mockResolvedValueOnce(response(200, profile)).mockResolvedValueOnce(noteList(1));
+  open('/dashboard');
+  const pin = await screen.findByLabelText('Pin');
+  let finish!: (r: Response) => void;
+  fetchApi.mockReturnValueOnce(
+    new Promise<Response>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  fireEvent.click(pin);
+  fetchApi.mockResolvedValueOnce(response(200));
+  fireEvent.click(screen.getByText('Log out'));
+  await screen.findByText('Welcome back');
+  const next = { ...profile, sessionId: 'b571ce4c-5f47-4b1f-bcc9-40be28b647d4' };
+  fetchApi
+    .mockResolvedValueOnce(response(200, next))
+    .mockResolvedValueOnce(response(200, next))
+    .mockResolvedValueOnce(noteList(2));
+  type('Email address', profile.user.email);
+  type('Password', 'Letters123');
+  submit();
+  await screen.findByText('2 saved notes');
+  await act(async () => finish(response(401)));
+  expect(screen.getByText('2 saved notes')).toBeVisible();
 });
 it('rechecks the session when the tab regains focus', async () => {
   fetchApi.mockResolvedValueOnce(response(200, profile));

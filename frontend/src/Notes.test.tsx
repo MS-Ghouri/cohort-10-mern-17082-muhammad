@@ -465,6 +465,20 @@ describe('Workspace organization', () => {
       expect.objectContaining({ method: 'PUT', body: '{"state":"active"}' }),
     );
   });
+  it('sends the last read revision and warns about edits from another tab', async () => {
+    fetchApi
+      .mockResolvedValueOnce(response({ note: { ...grocery, revision: 7 } }))
+      .mockResolvedValueOnce(response({}, 409));
+    open('/notes/12');
+    const box = await screen.findByLabelText('Buy fruit');
+    fireEvent.click(box);
+    expect(await screen.findByRole('alert')).toHaveTextContent('changed in another tab');
+    expect(box).not.toBeChecked();
+    expect(fetchApi).toHaveBeenCalledWith(
+      '/api/notes/12',
+      expect.objectContaining({ body: expect.stringContaining('"expectedRevision":7') }),
+    );
+  });
   it('checks an item in the reader and keeps it checked when a later update fails', async () => {
     fetchApi
       .mockResolvedValueOnce(response({ note: grocery }))
