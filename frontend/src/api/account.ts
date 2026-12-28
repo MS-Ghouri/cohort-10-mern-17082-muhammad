@@ -10,7 +10,10 @@ const session = z.object({
   sessionId: z.uuid(),
   expiresAt: z.iso.datetime(),
 });
-const profile = session.extend({ noteCount: z.number().int().nonnegative() });
+const profile = session.extend({
+  collections: z.array(z.string()).optional(),
+  noteCount: z.number().int().nonnegative(),
+});
 const failure = z.object({
   message: z.string(),
   errors: z.array(z.object({ field: z.string(), message: z.string() })).optional(),

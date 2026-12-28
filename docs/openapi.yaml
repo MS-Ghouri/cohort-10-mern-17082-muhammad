@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Notesify API
-  version: 0.6.0
+  version: 0.7.5
   description: |
     Health, account access, profile and private note management are available.
     Account and note writes require an allowed browser Origin and the X-Notesify header.
@@ -123,14 +123,41 @@ paths:
                       user: { $ref: '#/components/schemas/PublicUser' }
                       expiresAt: { type: string, format: date-time }
                       sessionId: { type: string, format: uuid }
-                      noteCount: { type: integer, minimum: 0 }
+                      noteCount: { type: integer, minimum: 0, description: Active notes }
+                      collections: { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Failure' }
+  /notes/collections:
+    post:
+      summary: Create a private collection or reuse its name
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+        - { $ref: '#/components/parameters/WriteSession' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { $ref: '#/components/schemas/Category' }
+      responses:
+        '204': { description: Collection available }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
   /notes:
     get:
-      summary: List your notes, latest update first
+      summary: List your notes with pinned items first and filters applied before pagination
       parameters:
         - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 4294967295, default: 1 } }
         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+        - { in: query, name: q, schema: { type: string, maxLength: 120 } }
+        - { in: query, name: category, schema: { $ref: '#/components/schemas/Category' } }
+        - { in: query, name: kind, schema: { $ref: '#/components/schemas/Kind' } }
+        - { in: query, name: section, schema: { type: string, enum: [all, favorites, archive, trash] } }
+        - { in: query, name: sort, schema: { type: string, enum: [updated, title] } }
         - { $ref: '#/components/parameters/ExpectedSession' }
       responses:
         '200':
@@ -145,6 +172,14 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/NoteSummary' }
+                  workspace:
+                    type: object
+                    properties:
+                      collections: { type: array, items: { type: string } }
+                      all: { type: integer }
+                      favorites: { type: integer }
+                      archive: { type: integer }
+                      trash: { type: integer }
                   meta:
                     type: object
                     required: [page, limit, total, totalPages]
@@ -338,11 +373,30 @@ components:
       type: string
       enum: [text, html]
       description: Plain text by default. HTML is sanitized to paragraphs, breaks, strong, emphasis, underline, H1 to H3, lists, quotes, code and HTTP, HTTPS or mailto links. The serialized content limit also applies after sanitization.
+    Category: { type: string, minLength: 1, maxLength: 40, description: Trimmed name without control characters }
+    Kind: { type: string, enum: [text, checklist, idea, journal, meeting] }
+    Tasks:
+      type: array
+      maxItems: 100
+      description: Only a checklist accepts nonempty tasks. Send kind and tasks together when changing type.
+      items:
+        type: object
+        additionalProperties: false
+        required: [text, done]
+        properties:
+          text: { type: string, minLength: 1, maxLength: 300 }
+          done: { type: boolean }
     CreateNote:
       type: object
       additionalProperties: false
       required: [title]
       properties:
+        category: { $ref: '#/components/schemas/Category' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        color: { type: string, enum: [ivory, sage, sand, clay] }
+        pinned: { type: boolean }
+        favorite: { type: boolean }
+        tasks: { $ref: '#/components/schemas/Tasks' }
         title: { $ref: '#/components/schemas/Title' }
         content: { $ref: '#/components/schemas/Content' }
         format: { $ref: '#/components/schemas/Format' }
@@ -350,8 +404,15 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
-      dependentRequired: { format: [content] }
+      dependentRequired: { format: [content], kind: [tasks] }
       properties:
+        category: { $ref: '#/components/schemas/Category' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        color: { type: string, enum: [ivory, sage, sand, clay] }
+        pinned: { type: boolean }
+        favorite: { type: boolean }
+        state: { type: string, enum: [active, archive, trash] }
+        tasks: { $ref: '#/components/schemas/Tasks' }
         title: { $ref: '#/components/schemas/Title' }
         content: { $ref: '#/components/schemas/Content' }
         format: { $ref: '#/components/schemas/Format' }
@@ -368,6 +429,13 @@ components:
       type: object
       required: [id, title, content, format, createdAt, updatedAt]
       properties:
+        category: { $ref: '#/components/schemas/Category' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        color: { type: string, enum: [ivory, sage, sand, clay] }
+        pinned: { type: boolean }
+        favorite: { type: boolean }
+        state: { type: string, enum: [active, archive, trash] }
+        tasks: { $ref: '#/components/schemas/Tasks' }
         id: { $ref: '#/components/schemas/Id' }
         title: { $ref: '#/components/schemas/Title' }
         content: { $ref: '#/components/schemas/Content' }
@@ -378,6 +446,14 @@ components:
       type: object
       required: [id, title, preview, createdAt, updatedAt]
       properties:
+        category: { $ref: '#/components/schemas/Category' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        color: { type: string, enum: [ivory, sage, sand, clay] }
+        pinned: { type: boolean }
+        favorite: { type: boolean }
+        state: { type: string, enum: [active, archive, trash] }
+        taskCount: { type: integer }
+        completed: { type: integer }
         id: { $ref: '#/components/schemas/Id' }
         title: { $ref: '#/components/schemas/Title' }
         preview: { type: string, maxLength: 160, description: Plain text excerpt from the first 1024 characters. }

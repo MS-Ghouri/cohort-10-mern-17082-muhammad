@@ -231,12 +231,22 @@ function Toolbar({ editor }: { editor: Editor }) {
   );
 }
 
+const templates = {
+  idea: '<h2>The idea</h2><p></p><h2>Why it matters</h2><p></p><h2>First step</h2><p></p>',
+  journal:
+    '<h2>' +
+    new Date().toLocaleDateString('en-US', { dateStyle: 'long' }) +
+    '</h2><p></p><h3>Today I noticed</h3><p></p><h3>I’m grateful for</h3><p></p>',
+  meeting:
+    '<h2>Agenda</h2><p></p><h2>Decisions</h2><p></p><h2>Action items</h2><ul><li><p></p></li></ul>',
+};
 interface Props {
+  kind: Note['kind'];
   note?: Note;
   disabled: boolean;
   onChange: (html: string | undefined) => void;
 }
-export default function RichEditor({ note, disabled, onChange }: Props) {
+export default function RichEditor({ kind, note, disabled, onChange }: Props) {
   const [initial] = useState(() => initialContent(note));
   const initialHtml = useRef('');
   const editor = useEditor({
@@ -270,6 +280,16 @@ export default function RichEditor({ note, disabled, onChange }: Props) {
   if (!editor) return <p role="status">Opening editor…</p>;
   return (
     <>
+      {kind !== 'text' && kind !== 'checklist' && (
+        <button
+          type="button"
+          className="insert-template"
+          disabled={disabled}
+          onClick={() => editor.chain().focus('end').insertContent(templates[kind]).run()}
+        >
+          <span aria-hidden="true">+</span> Insert {kind} template
+        </button>
+      )}
       <fieldset className="editor-controls" disabled={disabled}>
         <Toolbar editor={editor} />
       </fieldset>

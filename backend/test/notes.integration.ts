@@ -71,7 +71,21 @@ describe('Private notes', () => {
     expect(first.body.meta).to.deep.equal({ page: 1, limit: 10, total: 11, totalPages: 2 });
     expect(first.body.data).to.have.length(10);
     const latest = first.body.data[0];
-    expect(latest).to.have.keys('id', 'title', 'preview', 'createdAt', 'updatedAt');
+    expect(latest).to.have.keys(
+      'id',
+      'title',
+      'preview',
+      'createdAt',
+      'updatedAt',
+      'category',
+      'kind',
+      'color',
+      'state',
+      'favorite',
+      'pinned',
+      'taskCount',
+      'completed',
+    );
     expect(latest.id).to.equal(id);
     expect(latest.preview).to.equal(notePreview(content));
     expect(Array.from(latest.preview)).to.have.length(160);
@@ -215,5 +229,111 @@ describe('Private notes', () => {
       content: '<h2>Today</h2>',
     });
     await write('delete', path).send({}).expect(204);
+  });
+  it('keeps collections, filtered counts, states and checklist items private', async () => {
+    const name = 'Reading room';
+    for (let i = 0; i < 2; i++) await write('post', '/collections').send({ name }).expect(204);
+    await write('post', '/collections').send({ name: ' ' }).expect(400);
+    const tasks = [
+      { text: 'Borrow a 50% discount book', done: false },
+      { text: 'Return it', done: true },
+    ];
+    const details = {
+      title: 'Library',
+      category: name,
+      color: 'sage',
+      kind: 'checklist',
+      tasks,
+      pinned: true,
+      favorite: true,
+    };
+    const response = await write('post').send(details).expect(201);
+    const path = '/' + response.body.data.note.id;
+    expect(response.body.data.note.tasks).to.deep.equal(tasks);
+    const filter = '?section=favorites&category=Reading%20room&kind=checklist&q=50%25&sort=title';
+    const result = (await get(filter).expect(200)).body;
+    expect(result.meta.total).to.equal(1);
+    expect(result.data[0]).to.include({
+      title: 'Library',
+      kind: 'checklist',
+      pinned: true,
+      favorite: true,
+      color: 'sage',
+      category: name,
+      taskCount: 2,
+      completed: 1,
+    });
+    expect(result.data[0]).not.to.have.property('tasks');
+    expect(result.workspace.collections).to.include(name);
+    const hidden = (await get(filter, other).expect(200)).body;
+    expect(hidden.workspace.collections).not.to.include(name);
+    expect(hidden.meta.total).to.equal(0);
+    await write('put', path, other).send({ state: 'trash' }).expect(404);
+    await write('put', path).send({ pinned: false, favorite: false, state: 'archive' }).expect(200);
+    expect((await get(filter)).body.meta.total).to.equal(0);
+    expect((await get('?section=archive')).body.data[0]).to.include({
+      pinned: false,
+      favorite: false,
+      state: 'archive',
+    });
+    await write('put', path).send({ state: 'trash' }).expect(200);
+    expect((await get('?section=trash')).body.workspace.trash).to.equal(1);
+    await write('put', path)
+      .send({ state: 'active', kind: 'checklist', tasks: [{ text: 'Updated task', done: true }] })
+      .expect(200);
+    expect((await get(path)).body.data.note.tasks[0]).to.deep.equal({
+      text: 'Updated task',
+      done: true,
+    });
+    await write('delete', path).send({}).expect(204);
+    expect((await get('')).body.workspace.collections).to.include(name);
+    expect(logs.join('')).not.to.include('Reading room').and.not.to.include('discount book');
+  });
+  it('filters before paging, sorts titles within pinned groups and finds formatted text', async () => {
+    const ids = [];
+    for (const [index, title] of ['Zulu', 'Alpha', 'Beta'].entries()) {
+      const res = await write('post')
+        .send({
+          title,
+          kind: ['idea', 'journal', 'meeting'][index],
+          pinned: index === 0,
+          category: 'Work',
+          format: 'html',
+          content: '<p>Fresh <strong>thought</strong></p>',
+        })
+        .expect(201);
+      ids.push(res.body.data.note.id);
+    }
+    const filter = '?category=Work&sort=title&q=fresh%20thought&limit=2';
+    const first = (await get(filter).expect(200)).body;
+    expect(first.meta.total).to.equal(3);
+    expect(first.data.map((n: { title: string }) => n.title)).to.deep.equal(['Zulu', 'Alpha']);
+    expect((await get(filter + '&page=2')).body.data[0].title).to.equal('Beta');
+    expect((await get('?q=%25')).body.meta.total).to.equal(0);
+    for (const noteId of ids)
+      await write('delete', '/' + noteId)
+        .send({})
+        .expect(204);
+  });
+  it('rejects invalid note settings and unsupported filters', async () => {
+    for (const body of [
+      { color: 'red' },
+      { category: ' ' },
+      { kind: 'bad' },
+      { tasks: [{ text: 'oops', done: true }] },
+      { kind: 'checklist', tasks: [{ text: '', done: false }] },
+      { pinned: 'true' },
+      { favorite: 2 },
+      { state: 'trash' },
+    ]) {
+      await write('post')
+        .send({ title: 'Bad', ...body })
+        .expect(400);
+    }
+    await write('put', '/' + id)
+      .send({ kind: 'idea' })
+      .expect(400);
+    for (const query of ['?kind=bad', '?sort=unsafe', '?section=none', '?q=' + 'x'.repeat(121)])
+      await get(query).expect(400);
   });
 });

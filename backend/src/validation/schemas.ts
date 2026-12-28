@@ -27,27 +27,54 @@ export const registerSchema = z.strictObject({
     .regex(/[A-Za-z]/, 'Include a letter')
     .regex(/[0-9]/, 'Include a digit'),
 });
-export const createNoteSchema = z.strictObject({
+const category = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .regex(/^[^\p{Cc}]+$/u);
+export const collectionSchema = z.strictObject({ name: category });
+const kind = z.enum(['text', 'checklist', 'idea', 'journal', 'meeting']);
+const taskSchema = z.strictObject({ text: z.string().trim().min(1).max(300), done: z.boolean() });
+const noteFields = z.strictObject({
+  category: category.optional(),
+  color: z.enum(['ivory', 'sage', 'sand', 'clay']).optional(),
+  kind: kind.optional(),
+  tasks: z.array(taskSchema).max(100).optional(),
+  pinned: z.boolean().optional(),
+  favorite: z.boolean().optional(),
   format: z.enum(['text', 'html']).optional(),
   title: z.string().trim().refine(textLength(1, 255), 'Use 1 to 255 characters'),
   content: z.string().refine(textLength(0, 1_000_000), 'Maximum 1,000,000 characters').optional(),
 });
-export const updateNoteSchema = createNoteSchema
+function validTasks(input: { kind?: string | undefined; tasks?: unknown[] | undefined }) {
+  return !input.tasks?.length || input.kind === 'checklist';
+}
+export const createNoteSchema = noteFields.refine(validTasks, 'Tasks require a checklist');
+export const updateNoteSchema = noteFields
   .partial()
+  .extend({ state: z.enum(['active', 'archive', 'trash']).optional() })
+  .refine(validTasks, 'Tasks require a checklist')
+  .refine(
+    (input) => input.kind === undefined || input.tasks !== undefined,
+    'Supply tasks when changing type',
+  )
   .refine(
     (value) => value.format === undefined || value.content !== undefined,
     'Supply content when changing format',
   )
-  .refine(
-    (value) => value.title !== undefined || value.content !== undefined,
-    'Provide title or content',
-  );
+  .refine((value) => Object.keys(value).length > 0, 'Provide changes');
 const positiveInteger = z
   .string()
   .regex(/^[1-9][0-9]{0,9}$/)
   .pipe(z.coerce.number<string>().int().positive().max(4294967295));
 export const noteIdParamSchema = z.strictObject({ id: positiveInteger });
 export const listNotesQuerySchema = z.strictObject({
+  section: z.enum(['all', 'favorites', 'archive', 'trash']).optional(),
+  category: category.optional(),
+  kind: kind.optional(),
+  sort: z.enum(['updated', 'title']).optional(),
+  q: z.string().trim().max(120).optional(),
   page: positiveInteger.default(1),
   limit: positiveInteger.pipe(z.number().max(50)).default(10),
 });

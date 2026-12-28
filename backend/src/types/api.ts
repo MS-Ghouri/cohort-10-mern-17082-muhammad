@@ -5,6 +5,13 @@ export interface PublicUser {
   createdAt: string;
 }
 export interface Note {
+  category: string;
+  color: 'ivory' | 'sage' | 'sand' | 'clay';
+  kind: 'text' | 'checklist' | 'idea' | 'journal' | 'meeting';
+  pinned: boolean;
+  favorite: boolean;
+  state: 'active' | 'archive' | 'trash';
+  tasks: { text: string; done: boolean }[];
   id: number;
   title: string;
   content: string;
@@ -12,7 +19,9 @@ export interface Note {
   createdAt: string;
   updatedAt: string;
 }
-export interface NoteSummary extends Omit<Note, 'content' | 'format'> {
+export interface NoteSummary extends Omit<Note, 'content' | 'format' | 'tasks'> {
+  taskCount: number;
+  completed: number;
   preview: string;
 }
 export interface PageMeta {
