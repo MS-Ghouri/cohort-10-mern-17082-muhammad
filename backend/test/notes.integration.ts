@@ -133,6 +133,22 @@ describe('Private notes', () => {
       .set('X-Notesify', 'web')
       .set('X-Notesify-Session', account.sessionId);
   }
+  async function deleteLatest(path: string) {
+    const { body } = await get(path).expect(200);
+    await write('delete', path).send({ expectedRevision: body.data.note.revision }).expect(204, '');
+  }
+
+  it('rejects an unversioned or stale deletion without losing a newer edit', async () => {
+    const created = await write('post').send({ title: 'Draft' }).expect(201);
+    const { id, revision } = created.body.data.note;
+    const path = '/' + id;
+    await write('put', path).send({ title: 'Newer edit' }).expect(200);
+    await write('delete', path).send({}).expect(400);
+    await write('delete', path).send({ expectedRevision: revision }).expect(409);
+    expect((await get(path).expect(200)).body.data.note.title).to.equal('Newer edit');
+    await deleteLatest(path);
+  });
+
   it('creates, edits, clears and permanently removes a note without logging its text', async () => {
     const created = await write('post').send({ title: '  Weekend plans  ' }).expect(201);
     const note = created.body.data.note;
@@ -148,9 +164,9 @@ describe('Private notes', () => {
     await write('put', path).send({ title: ' New title ', content: '' }).expect(200);
     expect((await get(path)).body.data.note).to.include({ title: 'New title', content: '' });
     await write('put', path).send({ content: '' }).expect(200);
-    await write('delete', path).send({}).expect(204, '');
+    await deleteLatest(path);
     await get(path).expect(404);
-    await write('delete', path).send({}).expect(404);
+    await write('delete', path).send({ expectedRevision: 1 }).expect(404);
     expect(logs.join(''))
       .not.to.include('Weekend plans')
       .and.not.to.include('Private journal entry');
@@ -158,7 +174,7 @@ describe('Private notes', () => {
   it('protects other accounts from edits and deletions', async () => {
     const path = '/' + id;
     for (const method of ['put', 'delete'] as const) {
-      const body = method === 'put' ? { title: 'Overwritten' } : {};
+      const body = method === 'put' ? { title: 'Overwritten' } : { expectedRevision: 1 };
       const denied = await write(method, path, other).send(body).expect(404);
       await write(method, '/4294967295', other).send(body).expect(404, denied.body);
     }
@@ -205,7 +221,7 @@ describe('Private notes', () => {
       .expect(200);
     expect(saved.body.data.note.content === text).to.equal(true);
     await write('delete', '/' + created.body.data.note.id)
-      .send({})
+      .send({ expectedRevision: saved.body.data.note.revision })
       .expect(204);
   });
 
@@ -234,7 +250,7 @@ describe('Private notes', () => {
       format: 'html',
       content: '<h2>Today</h2>',
     });
-    await write('delete', path).send({}).expect(204);
+    await deleteLatest(path);
   });
   it('keeps collections, filtered counts, states and checklist items private', async () => {
     const name = 'Reading room';
@@ -291,7 +307,7 @@ describe('Private notes', () => {
       text: 'Updated task',
       done: true,
     });
-    await write('delete', path).send({}).expect(204);
+    await deleteLatest(path);
     expect((await get('')).body.workspace.collections).to.include(name);
     expect(logs.join('')).not.to.include('Reading room').and.not.to.include('discount book');
   });
@@ -316,10 +332,7 @@ describe('Private notes', () => {
     expect(first.data.map((n: { title: string }) => n.title)).to.deep.equal(['Zulu', 'Alpha']);
     expect((await get(filter + '&page=2')).body.data[0].title).to.equal('Beta');
     expect((await get('?q=%25')).body.meta.total).to.equal(0);
-    for (const noteId of ids)
-      await write('delete', '/' + noteId)
-        .send({})
-        .expect(204);
+    for (const noteId of ids) await deleteLatest('/' + noteId);
   });
   it('searches visible HTML, distinct paragraphs and individual checklist strings', async () => {
     const created = await write('post')
@@ -343,7 +356,7 @@ describe('Private notes', () => {
       await write('put', path).send({ content: 'Other' }).expect(200);
       expect((await get('?q=Fresh%20thought')).body.meta.total).to.equal(0);
     } finally {
-      await write('delete', path).send({}).expect(204);
+      await deleteLatest(path);
     }
   });
   it('rejects a stale checklist change without revealing another owner’s revision', async () => {
@@ -364,7 +377,7 @@ describe('Private notes', () => {
       await write('put', path).send(patch).expect(409);
       expect((await get(path)).body.data.note.tasks).to.deep.equal(latest);
     } finally {
-      await write('delete', path).send({}).expect(204);
+      await deleteLatest(path);
     }
   });
   it('rejects invalid note settings and unsupported filters', async () => {
