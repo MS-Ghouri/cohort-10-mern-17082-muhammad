@@ -12,7 +12,7 @@ const profile = {
   sessionId: 'c8e48f54-6d7c-4a1c-8d99-4176fb4d1857',
   expiresAt: new Date(Date.now() + 3600000).toISOString(),
 };
-const note = { id: 12, title: 'Afternoon walk', createdAt: date, updatedAt: date };
+const note = { revision: 3, id: 12, title: 'Afternoon walk', createdAt: date, updatedAt: date };
 function response(data: unknown, status = 200, meta?: unknown) {
   return {
     ok: status >= 200 && status < 300,
@@ -243,7 +243,12 @@ describe('Editing notes', () => {
       3,
       '/api/notes/12',
       expect.objectContaining({
-        body: JSON.stringify({ title: 'Updated', content: legacy.content, format: 'text' }),
+        body: JSON.stringify({
+          title: 'Updated',
+          content: legacy.content,
+          format: 'text',
+          expectedRevision: 3,
+        }),
       }),
     );
   });
@@ -316,6 +321,7 @@ describe('Editing notes', () => {
     fetchApi
       .mockResolvedValueOnce(response({ note: full }))
       .mockResolvedValueOnce(response({}))
+      .mockResolvedValueOnce(response({}, 409))
       .mockResolvedValueOnce(response({}, 204))
       .mockResolvedValueOnce(response([], 200, { page: 1, total: 0, limit: 10, totalPages: 0 }));
     visit('/notes/12?page=2');
@@ -334,11 +340,13 @@ describe('Editing notes', () => {
     click('Delete note');
     await screen.findByText(/confirm deletion/);
     click('Delete note');
+    await screen.findByText(/check the latest version before deleting/);
+    click('Delete note');
     await screen.findByText('No notes yet');
     expect(fetchApi).toHaveBeenNthCalledWith(
       4,
       '/api/notes/12',
-      expect.objectContaining({ method: 'DELETE' }),
+      expect.objectContaining({ method: 'DELETE', body: JSON.stringify({ expectedRevision: 3 }) }),
     );
     expect(fetchApi).toHaveBeenLastCalledWith('/api/notes?page=1', expect.anything());
     fireEvent.click(screen.getByLabelText('My profile'));

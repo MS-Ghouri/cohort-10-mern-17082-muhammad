@@ -146,6 +146,24 @@ it('shows a failed login, then allows a retry', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t log out/);
   expect(screen.queryByText('No notes yet')).toBeNull();
 });
+it('preserves a sibling draft when logout fails and the session is still active', async () => {
+  const original = globalThis.BroadcastChannel;
+  const channel = { close: jest.fn(), postMessage: jest.fn() };
+  globalThis.BroadcastChannel = jest.fn().mockImplementation(() => channel);
+  try {
+    fetchApi
+      .mockResolvedValueOnce(response(200, profile))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(response(200, profile));
+    open('/profile');
+    fireEvent.click(await screen.findByText('Log out'));
+    await screen.findByText(/Couldn’t log out/);
+    expect(fetchApi).toHaveBeenCalledTimes(3);
+    expect(channel.postMessage).not.toHaveBeenCalled();
+  } finally {
+    globalThis.BroadcastChannel = original;
+  }
+});
 it('clears an expired session', async () => {
   fetchApi.mockResolvedValueOnce(
     response(200, { ...profile, expiresAt: new Date(Date.now() - 1000).toISOString() }),

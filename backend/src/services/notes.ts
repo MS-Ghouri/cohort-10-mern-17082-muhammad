@@ -70,9 +70,13 @@ export function noteService(forUser: (userId: number) => ReturnType<typeof noteR
       }
       return read(userId, id);
     },
-    async remove(userId: number, id: number) {
-      const removed = await forUser(userId).remove(id);
-      if (!removed) throw new AppError(404, 'Note not found');
+    async remove(userId: number, id: number, expectedRevision: number) {
+      const notes = forUser(userId);
+      if (await notes.remove(id, expectedRevision)) return;
+      if (await notes.find(id)) {
+        throw new AppError(409, 'This note changed. Reload before deleting.');
+      }
+      throw new AppError(404, 'Note not found');
     },
   };
 }

@@ -174,10 +174,10 @@ export function noteRepository(db: Pool, userId: number) {
       );
       return result.affectedRows === 1;
     },
-    async remove(id: number) {
+    async remove(id: number, expectedRevision: number) {
       const [result] = await db.execute<ResultSetHeader>(
-        'DELETE FROM notes WHERE user_id=? AND id=?',
-        [userId, id],
+        'DELETE FROM notes WHERE user_id=? AND id=? AND revision=?',
+        [userId, id, expectedRevision],
       );
       return result.affectedRows === 1;
     },
