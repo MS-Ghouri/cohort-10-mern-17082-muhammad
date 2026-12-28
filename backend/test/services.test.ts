@@ -44,7 +44,9 @@ describe('Note service with a stub repository', () => {
   it('does not report success if deletion matched no owned note', async () => {
     const { service, repository } = fixture();
     repository.remove.resolves(false);
-    await rejects(service.remove(7, 8), { statusCode: 404 });
+    await rejects(service.remove(7, 8, 1), { statusCode: 404 });
+    repository.find.resolves({ id: 8, revision: 2 });
+    await rejects(service.remove(7, 8, 1), { statusCode: 409 });
   });
   it('exposes checklist previews without sending full tasks or content', async () => {
     const { service, repository } = fixture();

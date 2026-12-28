@@ -20,14 +20,16 @@ export function DeleteNote({ note, sessionId, afterDelete, onExpired }: Props) {
     setBusy(true);
     setError('');
     try {
-      await deleteNote(sessionId, note.id);
+      await deleteNote(sessionId, note.id, note.revision);
       if (dialog.current?.open) void navigate(afterDelete, { replace: true });
     } catch (reason) {
       setBusy(false);
       if (reason instanceof NoteWriteError && reason.status === 401) return onExpired();
       setError(
         reason instanceof NoteWriteError
-          ? reason.message
+          ? reason.status === 409
+            ? 'This note changed in another tab. Reload and check the latest version before deleting.'
+            : reason.message
           : 'Couldn’t confirm deletion. Check your connection and try again.',
       );
     }

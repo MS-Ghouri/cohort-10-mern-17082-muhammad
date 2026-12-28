@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 · 2026-12-28
+
+- Permanent deletion now requires the revision from the note that the user confirmed. API clients must include expectedRevision in the DELETE body. Previously loaded clients should refresh.
+- Preserve other tabs' drafts after an unsuccessful logout. A confirmed revocation still clears the old session.
+- Type-check the browser journeys with the backend tests. No schema or dependency changes.
+
 ## 1.0.1 · 2026-12-28
 
 - Confirm successful note saves on the dashboard, including for screen readers. Reloading does not replay the message.
