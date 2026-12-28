@@ -1,6 +1,5 @@
-import type { Pool } from 'mysql2/promise';
 import { AppError } from '../errors/AppError.js';
-import { noteRepository } from '../repositories/notes.js';
+import type { noteRepository } from '../repositories/notes.js';
 import type { Note, NoteSummary } from '../types/api.js';
 import type { CreateNoteInput, PageQuery, UpdateNoteInput } from '../validation/schemas.js';
 import { cleanRichText, richExcerpt } from './richText.js';
@@ -15,19 +14,19 @@ export function notePreview(content: string): string {
   return characters.length <= 160 ? characters.join('') : characters.slice(0, 159).join('') + '…';
 }
 
-export function noteService(pool: Pool) {
+export function noteService(forUser: (userId: number) => ReturnType<typeof noteRepository>) {
   async function read(userId: number, id: number): Promise<Note> {
-    const note = await noteRepository(pool, userId).find(id);
+    const note = await forUser(userId).find(id);
     if (!note) throw new AppError(404, 'Note not found');
     return note.format === 'html' ? { ...note, content: cleanRichText(note.content) } : note;
   }
   return {
     read,
     async addCollection(userId: number, name: string) {
-      await noteRepository(pool, userId).addCollection(name);
+      await forUser(userId).addCollection(name);
     },
     async list(userId: number, query: PageQuery) {
-      const notes = noteRepository(pool, userId);
+      const notes = forUser(userId);
       const [rows, total, workspace] = await Promise.all([
         notes.list(query),
         notes.count(query),
@@ -58,13 +57,13 @@ export function noteService(pool: Pool) {
       };
     },
     async create(userId: number, input: CreateNoteInput) {
-      const id = await noteRepository(pool, userId).create(prepare(input));
+      const id = await forUser(userId).create(prepare(input));
       return read(userId, id);
     },
     async update(userId: number, id: number, input: UpdateNoteInput) {
-      const updated = await noteRepository(pool, userId).update(id, prepare(input));
+      const updated = await forUser(userId).update(id, prepare(input));
       if (!updated) {
-        if (input.expectedRevision !== undefined && (await noteRepository(pool, userId).find(id))) {
+        if (input.expectedRevision !== undefined && (await forUser(userId).find(id))) {
           throw new AppError(409, 'This note changed. Reload before saving.');
         }
         throw new AppError(404, 'Note not found');
@@ -72,7 +71,7 @@ export function noteService(pool: Pool) {
       return read(userId, id);
     },
     async remove(userId: number, id: number) {
-      const removed = await noteRepository(pool, userId).remove(id);
+      const removed = await forUser(userId).remove(id);
       if (!removed) throw new AppError(404, 'Note not found');
     },
   };
