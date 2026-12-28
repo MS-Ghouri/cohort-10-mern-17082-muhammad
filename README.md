@@ -2,15 +2,19 @@
 
 *your daily notes keeper*
 
-Cohort 10 — MERN (NodeJS+ReactJS) assignment for Muhammad Shayan Ghouri
+**Version 1.0.0** · Cohort 10 project by Muhammad Shayan Ghouri
 
-Notesify is a private notes workspace built with React, Express, TypeScript and MySQL. Register or sign in to see your notes and profile. Your account starts with an empty dashboard.
+Notesify is a private notes workspace built with React, Express, TypeScript and MySQL. Sign in to capture an idea, keep a journal or turn a list into a checklist. Each account has its own notes, collections and profile.
+
+## What you can do
 
 - Choose Text, Checklist, Idea, Journal or Meeting. Add formatting, insert an optional template or check off items directly in the reader.
 - Organize notes with collections, colors, pins and favorites. Search and filter before pagination, sort by title or last update, and switch between grid and list views.
 - Archive a note or move it to Trash to keep it recoverable. Restore returns it to active notes. Confirming Delete in the reader permanently removes the note. Failed saves keep the editor open with your draft.
 
 ## Run locally
+
+If you already have notes, back up MySQL before migrating and keep the credentials associated with your existing volume.
 
 Install Node.js 26.13.1, npm 11 and Docker with Compose v2 or later. Start Docker, then run these commands from the repository root. Windows PowerShell users can use `npm.cmd` in place of `npm`.
 
@@ -22,7 +26,9 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [Notesify](http://localhost:5173). Register a test account, open your profile and refresh. After logging out, visiting `/profile` should return you to login. Use the same hostname throughout the session. The frontend proxies `/api` to Express on port 5000.
+Open [Notesify](http://localhost:5173) and create a test account. Choose **New note**, select **Checklist**, enter a title and add two items. Save it, check one item and refresh. The checkmark should persist. Sign out and visit `/profile` to confirm you return to login.
+
+Use the same hostname throughout the session. The frontend proxies `/api` to Express on port 5000.
 
 - `db:init` creates a private `backend/.env` with separate MySQL credentials and a random signing key. Keep it out of Git. See [backend settings](backend/.env.example) and [frontend settings](frontend/.env.example).
 - `db:up` starts MySQL 8.4 and waits for readiness. Development uses port 3307 and a persistent volume. Tests use port 3308, a separate account and temporary storage. Adjust the two ports in `backend/.env` if necessary.
@@ -56,7 +62,7 @@ See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://
 | DELETE /api/notes/{id} | Permanently deletes your note. Returns 204. |
 | POST /api/auth/logout | Revokes this session and clears its cookie |
 
-Note writes require a trusted Origin, X-Notesify set to web, X-Notesify-Session set to the current profile sessionId and a JSON body. Supply an empty JSON object for deletion. Use a title of 1 to 255 characters and up to 1,000,000 characters including serialized markup. Creation and editing accept up to 12 MiB of JSON. Deletion accepts up to 1 KiB. Send the latest note revision as expectedRevision on edits to detect conflicts. A 409 means another edit won. Copy any unsaved work, reload and compare before saving again.
+Note writes require a trusted Origin, X-Notesify set to web, X-Notesify-Session set to the current profile sessionId and a JSON body. Supply an empty JSON object for deletion. Use a title of 1 to 255 characters and up to 1,000,000 characters including serialized markup. Creation and editing accept up to 12 MiB of JSON. Deletion accepts up to 1 KiB. Send the latest note revision as `expectedRevision` on edits to detect conflicts. A 409 means another edit won. Copy any unsaved work, reload and compare before saving again.
 
 Account writes require a trusted browser Origin, the `X-Notesify` header set to `web`, and a JSON body up to 8 KiB. Send the displayed profile’s `sessionId` in the logout JSON body. This identifier alone cannot authenticate a request. Refresh on a 409 response. Registration and login share a limit of 10 requests per IP in 15 minutes. Sessions expire after 24 hours.
 
@@ -64,13 +70,15 @@ For deployment, configure HTTPS, `NODE_ENV=production`, the exact `CLIENT_ORIGIN
 
 ## Verification
 
+With both MySQL services running, use `npm run check` and then `npm run test:e2e`. For the first browser run, install Chromium with `npx playwright install chromium --only-shell`. See the [testing guide](docs/testing.md) for the Chrome alternative and SonarQube setup.
+
 | Command | Checks |
 | --- | --- |
 | `npm test` | Database-independent backend and frontend tests |
 | `npm run test:db` | Migrations, account flows, ownership and pagination on the isolated MySQL service |
 | `npm run check` | ESLint, formatting, TypeScript, unit and integration tests with coverage, and both production builds |
-| `npm run test:e2e` | After building, run both browser journeys with a test browser installed |
+| `npm run test:e2e` | After building, run three browser journeys with Chromium or Chrome installed |
 | `npm run sonar` | Send coverage and code to a configured local SonarQube server |
 | `npm run build` | Compiled backend and frontend assets |
 
-Start the test service before running database tests or the full check. The GitHub Actions workflow provisions its own temporary MySQL service.
+GitHub Actions provisions a temporary MySQL service for automated checks.
