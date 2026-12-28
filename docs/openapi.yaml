@@ -1,0 +1,481 @@
+openapi: 3.1.0
+info:
+  title: Notesify API
+  version: 1.0.0
+  description: |
+    Health, account access, profile and private note management are available.
+    Account and note writes require an allowed browser Origin and the X-Notesify header.
+    Note writes also require the current session ID and a JSON body (empty object for DELETE).
+    Create and edit accept up to 12 MiB of JSON. Delete accepts up to 1 KiB.
+    The server limits login and registration attempts per IP for 15 minutes.
+    Use UTC timestamps. Only the authenticated owner can access a note.
+servers:
+  - url: /api
+security:
+  - session: []
+paths:
+  /live:
+    get:
+      summary: Check HTTP liveness
+      security: []
+      responses:
+        '200':
+          description: HTTP service is running
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Live' }
+  /health:
+    get:
+      summary: Check the database and migrated tables
+      security: []
+      responses:
+        '200':
+          description: Database is ready
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ready' }
+        '503': { $ref: '#/components/responses/Failure' }
+  /auth/register:
+    post:
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+      summary: Register and start a session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Register' }
+      responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
+        '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '429': { $ref: '#/components/responses/Failure' }
+  /auth/login:
+    post:
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+      summary: Start a session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Login' }
+      responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '429': { $ref: '#/components/responses/Failure' }
+  /auth/logout:
+    post:
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+      summary: Revoke this session and clear the cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId]
+              properties:
+                sessionId: { type: string, format: uuid, description: Session from the displayed profile }
+      responses:
+        '409': { description: Session changed. Refresh the profile before logging out. }
+        '403': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
+        '200':
+          description: Session cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data]
+                properties:
+                  status: { const: success }
+                  data: { type: 'null' }
+        '401': { $ref: '#/components/responses/Failure' }
+  /users/me:
+    get:
+      summary: Read your profile
+      responses:
+        '200':
+          description: Profile and note count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data]
+                properties:
+                  status: { const: success }
+                  data:
+                    type: object
+                    required: [user, noteCount, expiresAt, sessionId]
+                    properties:
+                      user: { $ref: '#/components/schemas/PublicUser' }
+                      expiresAt: { type: string, format: date-time }
+                      sessionId: { type: string, format: uuid }
+                      noteCount: { type: integer, minimum: 0, description: Active notes }
+                      collections: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Failure' }
+  /notes/collections:
+    post:
+      summary: Create a private collection or reuse its name
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+        - { $ref: '#/components/parameters/WriteSession' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { $ref: '#/components/schemas/Category' }
+      responses:
+        '204': { description: Collection available }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '403': { $ref: '#/components/responses/Failure' }
+  /notes:
+    get:
+      summary: List your notes with pinned items first and filters applied before pagination
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 4294967295, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+        - { in: query, name: q, schema: { type: string, maxLength: 120 } }
+        - { in: query, name: category, schema: { $ref: '#/components/schemas/Category' } }
+        - { in: query, name: kind, schema: { $ref: '#/components/schemas/Kind' } }
+        - { in: query, name: section, schema: { type: string, enum: [all, favorites, archive, trash] } }
+        - { in: query, name: sort, schema: { type: string, enum: [updated, title] } }
+        - { $ref: '#/components/parameters/ExpectedSession' }
+      responses:
+        '200':
+          description: A page of summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data, meta]
+                properties:
+                  status: { const: success }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/NoteSummary' }
+                  workspace:
+                    type: object
+                    properties:
+                      collections: { type: array, items: { type: string } }
+                      all: { type: integer }
+                      favorites: { type: integer }
+                      archive: { type: integer }
+                      trash: { type: integer }
+                  meta:
+                    type: object
+                    required: [page, limit, total, totalPages]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      limit: { type: integer, minimum: 1, maximum: 50 }
+                      total: { type: integer, minimum: 0 }
+                      totalPages: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+    post:
+      summary: Create a note
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+        - { $ref: '#/components/parameters/WriteSession' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateNote' }
+      responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
+        '201': { $ref: '#/components/responses/OneNote' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+  /notes/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    get:
+      summary: Read one owned note
+      parameters:
+        - { $ref: '#/components/parameters/ExpectedSession' }
+      responses:
+        '200': { $ref: '#/components/responses/OneNote' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+    put:
+      summary: Edit the supplied note fields
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+        - { $ref: '#/components/parameters/WriteSession' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateNote' }
+      responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
+        '200': { $ref: '#/components/responses/OneNote' }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+        '409': { description: The revision changed. Reload the note before saving. }
+    delete:
+      summary: Permanently delete an owned note
+      parameters:
+        - { $ref: '#/components/parameters/Client' }
+        - { $ref: '#/components/parameters/WriteSession' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, example: {} }
+      responses:
+        '403': { $ref: '#/components/responses/Failure' }
+        '415': { $ref: '#/components/responses/Failure' }
+        '413': { $ref: '#/components/responses/Failure' }
+        '204': { description: Deleted }
+        '400': { $ref: '#/components/responses/Failure' }
+        '401': { $ref: '#/components/responses/Failure' }
+        '404': { $ref: '#/components/responses/Failure' }
+components:
+  parameters:
+    WriteSession:
+      in: header
+      name: X-Notesify-Session
+      required: true
+      description: Session ID returned by the signed-in profile.
+      schema: { type: string, format: uuid }
+    ExpectedSession:
+      in: header
+      name: X-Notesify-Session
+      description: Optional session identifier from the profile. A mismatch returns 401. Authentication always requires the cookie.
+      schema: { type: string, format: uuid }
+    Client:
+      name: X-Notesify
+      in: header
+      required: true
+      schema: { type: string, const: web }
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: token
+      description: HttpOnly, SameSite=Lax, Secure in production, expires in 24 hours.
+  responses:
+    Failure:
+      description: Request failed. Only validation failures include field errors.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, message]
+            properties:
+              status: { const: error }
+              message: { type: string }
+              errors:
+                type: array
+                items:
+                  type: object
+                  required: [field, message]
+                  properties:
+                    field: { type: string }
+                    message: { type: string }
+    Session:
+      description: Session cookie set
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, data]
+            properties:
+              status: { const: success }
+              data:
+                type: object
+                required: [user, expiresAt, sessionId]
+                properties:
+                  user: { $ref: '#/components/schemas/PublicUser' }
+                  sessionId: { type: string, format: uuid }
+                  expiresAt: { type: string, format: date-time }
+    OneNote:
+      description: Owned note
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, data]
+            properties:
+              status: { const: success }
+              data:
+                type: object
+                required: [note]
+                properties:
+                  note: { $ref: '#/components/schemas/Note' }
+  schemas:
+    Live:
+      type: object
+      required: [status, data]
+      properties:
+        status: { const: success }
+        data:
+          type: object
+          required: [service, status]
+          properties:
+            service: { const: notes-api }
+            status: { const: ok }
+    Ready:
+      allOf:
+        - { $ref: '#/components/schemas/Live' }
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [db]
+              properties:
+                db: { const: up }
+    Id: { type: integer, minimum: 1, maximum: 4294967295 }
+    Email: { type: string, format: email, maxLength: 255, description: Trimmed and stored in lowercase. }
+    Register:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100, description: Trimmed before validation. }
+        email: { $ref: '#/components/schemas/Email' }
+        password: { type: string, minLength: 8, maxLength: 72, pattern: '^(?=[\s\S]*[A-Za-z])(?=[\s\S]*[0-9])', description: Maximum 72 UTF-8 bytes. }
+    Login:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        password: { type: string, minLength: 1, maxLength: 72, description: Maximum 72 UTF-8 bytes. }
+    Title: { type: string, minLength: 1, maxLength: 255, description: Trimmed before validation. }
+    Content: { type: string, maxLength: 1000000 }
+    Format:
+      type: string
+      enum: [text, html]
+      description: Plain text by default. HTML is sanitized to paragraphs, breaks, strong, emphasis, underline, H1 to H3, lists, quotes, code and HTTP, HTTPS or mailto links. The serialized content limit also applies after sanitization.
+    Category: { type: string, minLength: 1, maxLength: 40, description: Trimmed name without control characters }
+    Kind: { type: string, enum: [text, checklist, idea, journal, meeting] }
+    Tasks:
+      type: array
+      maxItems: 100
+      description: Always send kind as checklist with nonempty tasks, even if the type is unchanged. Empty tasks may omit kind. Changing kind requires tasks.
+      items:
+        type: object
+        additionalProperties: false
+        required: [text, done]
+        properties:
+          text: { type: string, minLength: 1, maxLength: 300 }
+          done: { type: boolean }
+    CreateNote:
+      type: object
+      if:
+        required: [tasks]
+        properties:
+          tasks: { minItems: 1 }
+      then:
+        required: [kind]
+        properties:
+          kind: { const: checklist }
+      additionalProperties: false
+      required: [title]
+      properties:
+        category: { $ref: '#/components/schemas/Category' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        color: { type: string, enum: [ivory, sage, sand, clay] }
+        pinned: { type: boolean }
+        favorite: { type: boolean }
+        tasks: { $ref: '#/components/schemas/Tasks' }
+        title: { $ref: '#/components/schemas/Title' }
+        content: { $ref: '#/components/schemas/Content' }
+        format: { $ref: '#/components/schemas/Format' }
+    UpdateNote:
+      type: object
+      if:
+        required: [tasks]
+        properties:
+          tasks: { minItems: 1 }
+      then:
+        required: [kind]
+        properties:
+          kind: { const: checklist }
+      additionalProperties: false
+      minProperties: 1
+      not: { required: [expectedRevision], maxProperties: 1 }
+      dependentRequired: { format: [content], kind: [tasks] }
+      properties:
+        expectedRevision: { type: integer, minimum: 1, maximum: 4294967295, description: Use the revision read before editing to reject stale writes. }
+        category: { $ref: '#/components/schemas/Category' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        color: { type: string, enum: [ivory, sage, sand, clay] }
+        pinned: { type: boolean }
+        favorite: { type: boolean }
+        state: { type: string, enum: [active, archive, trash] }
+        tasks: { $ref: '#/components/schemas/Tasks' }
+        title: { $ref: '#/components/schemas/Title' }
+        content: { $ref: '#/components/schemas/Content' }
+        format: { $ref: '#/components/schemas/Format' }
+    PublicUser:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        email: { $ref: '#/components/schemas/Email' }
+        createdAt: { type: string, format: date-time }
+    Note:
+      type: object
+      required: [id, revision, title, content, format, createdAt, updatedAt]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        category: { $ref: '#/components/schemas/Category' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        color: { type: string, enum: [ivory, sage, sand, clay] }
+        pinned: { type: boolean }
+        favorite: { type: boolean }
+        state: { type: string, enum: [active, archive, trash] }
+        tasks: { $ref: '#/components/schemas/Tasks' }
+        id: { $ref: '#/components/schemas/Id' }
+        title: { $ref: '#/components/schemas/Title' }
+        content: { $ref: '#/components/schemas/Content' }
+        format: { $ref: '#/components/schemas/Format' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    NoteSummary:
+      type: object
+      required: [id, title, preview, createdAt, updatedAt]
+      properties:
+        category: { $ref: '#/components/schemas/Category' }
+        kind: { $ref: '#/components/schemas/Kind' }
+        color: { type: string, enum: [ivory, sage, sand, clay] }
+        pinned: { type: boolean }
+        favorite: { type: boolean }
+        state: { type: string, enum: [active, archive, trash] }
+        taskCount: { type: integer }
+        completed: { type: integer }
+        id: { $ref: '#/components/schemas/Id' }
+        title: { $ref: '#/components/schemas/Title' }
+        preview: { type: string, maxLength: 160, description: Plain text excerpt from the first 1024 characters. }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
