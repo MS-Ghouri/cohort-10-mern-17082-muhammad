@@ -28,11 +28,16 @@ export const registerSchema = z.strictObject({
     .regex(/[0-9]/, 'Include a digit'),
 });
 export const createNoteSchema = z.strictObject({
+  format: z.enum(['text', 'html']).optional(),
   title: z.string().trim().refine(textLength(1, 255), 'Use 1 to 255 characters'),
   content: z.string().refine(textLength(0, 1_000_000), 'Maximum 1,000,000 characters').optional(),
 });
 export const updateNoteSchema = createNoteSchema
   .partial()
+  .refine(
+    (value) => value.format === undefined || value.content !== undefined,
+    'Supply content when changing format',
+  )
   .refine(
     (value) => value.title !== undefined || value.content !== undefined,
     'Provide title or content',

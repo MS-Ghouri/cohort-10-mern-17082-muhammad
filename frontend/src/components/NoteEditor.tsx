@@ -1,7 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
 import { Link, useBeforeUnload, useBlocker, useNavigate } from 'react-router-dom';
 import { Check, Feather } from 'lucide-react';
 import { saveNote, NoteWriteError, type Note } from '../api/notes';
+
+const RichEditor = lazy(() => import('./RichEditor'));
 
 interface Props {
   note?: Note;
@@ -13,14 +15,16 @@ interface Props {
 
 export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Props) {
   const [title, setTitle] = useState(note?.title ?? '');
-  const [content, setContent] = useState(note?.content ?? '');
+  const [editedHtml, setEditedHtml] = useState<string>();
+  const content = editedHtml ?? note?.content ?? '';
+  const format = editedHtml === undefined && note ? note.format : 'html';
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [attempted, setAttempted] = useState(false);
-  const titleInput = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLTextAreaElement>(null);
   const saved = useRef(false);
   const navigate = useNavigate();
-  const dirty = title !== (note?.title ?? '') || content !== (note?.content ?? '');
+  const dirty = title !== (note?.title ?? '') || editedHtml !== undefined;
   const titleLength = Array.from(title.trim()).length;
   const titleError =
     titleLength > 255
@@ -47,7 +51,7 @@ export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Prop
     setSaving(true);
     setError('');
     try {
-      await saveNote(sessionId, { title: title.trim(), content }, note?.id);
+      await saveNote(sessionId, { title: title.trim(), content, format }, note?.id);
       saved.current = true;
       void navigate(afterSave, { replace: true });
     } catch (reason) {
@@ -78,7 +82,8 @@ export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Prop
           </div>
         </div>
         <div className="paper">
-          <input
+          <textarea
+            rows={1}
             aria-label="Note title"
             placeholder="Note title"
             ref={titleInput}
@@ -95,18 +100,12 @@ export function NoteEditor({ note, sessionId, back, afterSave, onExpired }: Prop
               {titleError}
             </p>
           )}
-          <textarea
-            aria-label="Note content"
-            placeholder="Start writing…"
-            dir="auto"
-            value={content}
-            readOnly={saving}
-            aria-invalid={tooLong}
-            onChange={(e) => setContent(e.target.value)}
-          />
+          <Suspense fallback={<p role="status">Opening editor…</p>}>
+            <RichEditor note={note} disabled={saving} onChange={setEditedHtml} />
+          </Suspense>
           {tooLong && (
             <p className="write-error" role="alert">
-              Keep the note within 1,000,000 characters.
+              Keep the note within 1,000,000 characters including formatting.
             </p>
           )}
           <div className="paper-status" role="status">

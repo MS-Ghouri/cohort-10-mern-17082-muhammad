@@ -3,6 +3,12 @@ import { AppError } from '../errors/AppError.js';
 import { noteRepository } from '../repositories/notes.js';
 import type { ApiSuccess, Note, NoteSummary } from '../types/api.js';
 import type { CreateNoteInput, PageQuery, UpdateNoteInput } from '../validation/schemas.js';
+import { cleanRichText, richExcerpt } from './richText.js';
+
+function prepare<T extends UpdateNoteInput>(input: T): T {
+  if (input.format !== 'html' || input.content === undefined) return input;
+  return { ...input, content: cleanRichText(input.content) };
+}
 
 export function notePreview(content: string): string {
   const characters = Array.from(content.replace(/\s+/gu, ' ').trim());
@@ -13,7 +19,7 @@ export function noteService(pool: Pool) {
   async function read(userId: number, id: number): Promise<Note> {
     const note = await noteRepository(pool, userId).find(id);
     if (!note) throw new AppError(404, 'Note not found');
-    return note;
+    return note.format === 'html' ? { ...note, content: cleanRichText(note.content) } : note;
   }
   return {
     read,
@@ -23,19 +29,19 @@ export function noteService(pool: Pool) {
       const { page, limit } = query;
       return {
         status: 'success',
-        data: rows.map(({ content, ...summary }) => ({
+        data: rows.map(({ content, format, ...summary }) => ({
           ...summary,
-          preview: notePreview(content),
+          preview: notePreview(format === 'html' ? richExcerpt(content) : content),
         })),
         meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
       };
     },
     async create(userId: number, input: CreateNoteInput) {
-      const id = await noteRepository(pool, userId).create(input);
+      const id = await noteRepository(pool, userId).create(prepare(input));
       return read(userId, id);
     },
     async update(userId: number, id: number, input: UpdateNoteInput) {
-      const updated = await noteRepository(pool, userId).update(id, input);
+      const updated = await noteRepository(pool, userId).update(id, prepare(input));
       if (!updated) throw new AppError(404, 'Note not found');
       return read(userId, id);
     },

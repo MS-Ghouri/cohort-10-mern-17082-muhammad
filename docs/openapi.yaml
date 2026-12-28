@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Notesify API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Health, account access, profile and private note management are available.
     Account and note writes require an allowed browser Origin and the X-Notesify header.
@@ -334,6 +334,10 @@ components:
         password: { type: string, minLength: 1, maxLength: 72, description: Maximum 72 UTF-8 bytes. }
     Title: { type: string, minLength: 1, maxLength: 255, description: Trimmed before validation. }
     Content: { type: string, maxLength: 1000000 }
+    Format:
+      type: string
+      enum: [text, html]
+      description: Plain text by default. HTML is sanitized to paragraphs, breaks, strong, emphasis, underline, H1 to H3, lists, quotes, code and HTTP, HTTPS or mailto links. The serialized content limit also applies after sanitization.
     CreateNote:
       type: object
       additionalProperties: false
@@ -341,13 +345,16 @@ components:
       properties:
         title: { $ref: '#/components/schemas/Title' }
         content: { $ref: '#/components/schemas/Content' }
+        format: { $ref: '#/components/schemas/Format' }
     UpdateNote:
       type: object
       additionalProperties: false
       minProperties: 1
+      dependentRequired: { format: [content] }
       properties:
         title: { $ref: '#/components/schemas/Title' }
         content: { $ref: '#/components/schemas/Content' }
+        format: { $ref: '#/components/schemas/Format' }
     PublicUser:
       type: object
       additionalProperties: false
@@ -359,11 +366,12 @@ components:
         createdAt: { type: string, format: date-time }
     Note:
       type: object
-      required: [id, title, content, createdAt, updatedAt]
+      required: [id, title, content, format, createdAt, updatedAt]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         title: { $ref: '#/components/schemas/Title' }
         content: { $ref: '#/components/schemas/Content' }
+        format: { $ref: '#/components/schemas/Format' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     NoteSummary:

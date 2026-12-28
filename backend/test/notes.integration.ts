@@ -188,4 +188,32 @@ describe('Private notes', () => {
       .send({})
       .expect(204);
   });
+
+  it('stores safe HTML, previews plain text and preserves explicit format boundaries', async () => {
+    const content = '<p>Lake &amp; <strong>sky</strong><script>bad()</script></p>';
+    const created = await write('post')
+      .send({ title: 'Trip', format: 'html', content })
+      .expect(201);
+    const note = created.body.data.note;
+    const path = '/' + note.id;
+    expect(note).to.include({ format: 'html', content: '<p>Lake &amp; <strong>sky</strong></p>' });
+    expect((await noteRepository(pool, owner.user.id).find(note.id))?.content).to.equal(
+      note.content,
+    );
+    expect((await get('')).body.data[0].preview).to.equal('Lake & sky');
+    await write('put', path).send({ title: 'New title' }).expect(200);
+    expect((await get(path)).body.data.note).to.include({ format: 'html', content: note.content });
+    await write('put', path).send({ content: '<b>literal</b>' }).expect(200);
+    expect((await get(path)).body.data.note).to.include({
+      format: 'text',
+      content: '<b>literal</b>',
+    });
+    await write('put', path).send({ title: 'Other', format: 'html' }).expect(400);
+    await write('put', path).send({ content: '<h2>Today</h2>', format: 'html' }).expect(200);
+    expect((await get(path)).body.data.note).to.include({
+      format: 'html',
+      content: '<h2>Today</h2>',
+    });
+    await write('delete', path).send({}).expect(204);
+  });
 });

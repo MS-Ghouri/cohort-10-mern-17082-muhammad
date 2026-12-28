@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import App from './App';
 
@@ -128,6 +128,15 @@ describe('Editing notes', () => {
   function change(label: string, value: string) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
+  async function writeParagraph(text: string) {
+    const body = await screen.findByRole('textbox', { name: 'Note content' });
+    await act(async () => {
+      const block = document.createElement('p');
+      block.textContent = text;
+      body.replaceChildren(block);
+      fireEvent.input(body);
+    });
+  }
   function click(name: string) {
     fireEvent.click(screen.getByRole('button', { name }));
   }
@@ -135,7 +144,10 @@ describe('Editing notes', () => {
     jest.restoreAllMocks();
   });
   it('requires a title, trims it and keeps the dashboard layout after creating a note', async () => {
-    fetchApi.mockResolvedValueOnce(response({ note: full }, 201)).mockResolvedValueOnce(page(1));
+    const formatted = { ...full, content: '<p>First draft</p>', format: 'html' };
+    fetchApi
+      .mockResolvedValueOnce(response({ note: formatted }, 201))
+      .mockResolvedValueOnce(page(1));
     visit('/notes/new?view=list');
     await screen.findByLabelText('Note title');
     click('Save note');
@@ -145,15 +157,15 @@ describe('Editing notes', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('256');
     expect(fetchApi).toHaveBeenCalledTimes(1);
     change('Note title', '  ' + note.title + ' ');
-    change('Note content', full.content);
+    await writeParagraph(full.content);
     click('Save note');
-    await screen.findByText(note.title);
+    await screen.findByRole('heading', { name: note.title, level: 3 });
     expect(fetchApi).toHaveBeenNthCalledWith(
       2,
       '/api/notes',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ title: note.title, content: full.content }),
+        body: JSON.stringify({ title: note.title, content: formatted.content, format: 'html' }),
         headers: expect.objectContaining({
           'X-Notesify': 'web',
           'X-Notesify-Session': profile.sessionId,
@@ -167,14 +179,14 @@ describe('Editing notes', () => {
       .mockResolvedValueOnce(response({ note: full }))
       .mockResolvedValueOnce(response({}, 500))
       .mockResolvedValueOnce(response({ note: full }))
-      .mockResolvedValueOnce(response({ note: { ...note, content: '' } }))
+      .mockResolvedValueOnce(response({ note: { ...note, content: '', format: 'html' } }))
       .mockResolvedValueOnce(page(1));
     visit('/notes/12/edit');
-    await screen.findByDisplayValue(full.content);
-    change('Note content', '');
+    await screen.findByText(full.content);
+    await writeParagraph('');
     click('Save note');
     await screen.findByText(/complete this change/);
-    expect(screen.getByLabelText('Note content')).toHaveValue('');
+    expect(screen.getByLabelText('Note content').textContent).toBe('');
     click('Save note');
     await screen.findByText(/draft is still here/);
     click('Save note');
@@ -184,6 +196,67 @@ describe('Editing notes', () => {
       '/api/notes/12',
       expect.objectContaining({ method: 'PUT' }),
     );
+  });
+
+  it('shows a legacy HTML example as text and exposes the formatting controls', async () => {
+    fetchApi.mockResolvedValueOnce(
+      response({ note: { ...note, content: '<strong>Stay literal</strong>' } }),
+    );
+    visit('/notes/12/edit');
+    const editor = await screen.findByRole('textbox', { name: 'Note content' });
+    expect(editor).toHaveTextContent('<strong>Stay literal</strong>');
+    expect(editor.querySelector('strong')).toBeNull();
+    for (const name of [
+      'Bold',
+      'Italic',
+      'Underline',
+      'Heading 1',
+      'Heading 2',
+      'Heading 3',
+      'Bullet list',
+      'Numbered list',
+      'Link',
+      'Quote',
+      'Inline code',
+      'Code block',
+      'Undo',
+      'Redo',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+  it('keeps the content and text format on a title-only edit of an older note', async () => {
+    const legacy = { ...note, content: '<strong>Literal</strong>\nLine two' };
+    fetchApi
+      .mockResolvedValueOnce(response({ note: legacy }))
+      .mockResolvedValueOnce(response({ note: { ...legacy, title: 'Updated', format: 'text' } }))
+      .mockResolvedValueOnce(page(1));
+    visit('/notes/12/edit');
+    await screen.findByRole('textbox', { name: 'Note content' });
+    change('Note title', 'Updated');
+    click('Save note');
+    await screen.findByText('My notes');
+    expect(fetchApi).toHaveBeenNthCalledWith(
+      3,
+      '/api/notes/12',
+      expect.objectContaining({
+        body: JSON.stringify({ title: 'Updated', content: legacy.content, format: 'text' }),
+      }),
+    );
+  });
+  it('accepts equivalent HTML when the server normalizes line breaks', async () => {
+    const original = { ...note, format: 'html', content: '<p>Rain<br>Sun</p>' };
+    fetchApi
+      .mockResolvedValueOnce(response({ note: original }))
+      .mockResolvedValueOnce(
+        response({ note: { ...original, title: 'Weather', content: '<p>Rain<br />Sun</p>' } }),
+      )
+      .mockResolvedValueOnce(page(1));
+    visit('/notes/12/edit');
+    await screen.findByRole('textbox', { name: 'Note content' });
+    change('Note title', 'Weather');
+    click('Save note');
+    await screen.findByText('My notes');
   });
   it('warns before leaving, and discards only on confirmation', async () => {
     const confirm = jest
@@ -197,9 +270,9 @@ describe('Editing notes', () => {
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);
-    fireEvent.click(screen.getByText('Cancel'));
+    fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
     expect(screen.getByDisplayValue('Draft')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Cancel'));
+    fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
     await screen.findByText('Page 2 of 2');
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(fetchApi).toHaveBeenCalledTimes(2);
@@ -245,4 +318,16 @@ describe('Editing notes', () => {
     fireEvent.click(screen.getByLabelText('My profile'));
     await screen.findByText('0');
   });
+});
+
+it('renders allowed rich text while filtering unsafe tags and links', async () => {
+  const content =
+    '<h2>Heading</h2><p><strong>Bold</strong><img src="x" onerror="bad()"><a href="javascript:bad()">Unsafe</a><a href="https://example.org">Safe</a></p>';
+  fetchApi.mockResolvedValueOnce(response({ note: { ...note, format: 'html', content } }));
+  open('/notes/12');
+  await screen.findByRole('heading', { name: 'Heading', level: 2 });
+  expect(screen.getByText('Bold').tagName).toBe('STRONG');
+  expect(document.querySelector('article img')).toBeNull();
+  expect(screen.getByText('Unsafe')).not.toHaveAttribute('href');
+  expect(screen.getByRole('link', { name: 'Safe' })).toHaveAttribute('href', 'https://example.org');
 });

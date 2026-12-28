@@ -7,6 +7,7 @@ interface NoteRow extends RowDataPacket {
   user_id: number;
   title: string;
   content: string | null;
+  content_format: Note['format'];
   created_at: Date;
   updated_at: Date;
 }
@@ -14,6 +15,7 @@ function toNote(row: NoteRow): Note {
   return {
     id: row.id,
     title: row.title,
+    format: row.content_format,
     content: row.content ?? '',
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
@@ -25,14 +27,14 @@ export function noteRepository(db: Pool, userId: number) {
   return {
     async create(input: CreateNoteInput) {
       const [result] = await db.execute<ResultSetHeader>(
-        'INSERT INTO notes (user_id,title,content) VALUES (?,?,?)',
-        [userId, input.title, input.content ?? null],
+        'INSERT INTO notes (user_id,title,content,content_format) VALUES (?,?,?,?)',
+        [userId, input.title, input.content ?? null, input.format ?? 'text'],
       );
       return result.insertId;
     },
     async find(id: number) {
       const [rows] = await db.execute<NoteRow[]>(
-        'SELECT id,user_id,title,content,created_at,updated_at FROM notes WHERE user_id = ? AND id = ?',
+        'SELECT id,user_id,title,content,content_format,created_at,updated_at FROM notes WHERE user_id = ? AND id = ?',
         [userId, id],
       );
       return rows[0] && toNote(rows[0]);
@@ -40,7 +42,7 @@ export function noteRepository(db: Pool, userId: number) {
     async list({ page, limit }: PageQuery) {
       // Only fetch a bounded prefix for dashboard summaries. Detail reads use find().
       const [rows] = await db.execute<NoteRow[]>(
-        `SELECT id,user_id,title,LEFT(content,1024) AS content,created_at,updated_at FROM notes
+        `SELECT id,user_id,title,LEFT(content,1024) AS content,content_format,created_at,updated_at FROM notes
          WHERE user_id = ? ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?`,
         [userId, String(limit), String((page - 1) * limit)],
       );
@@ -55,9 +57,15 @@ export function noteRepository(db: Pool, userId: number) {
     },
     async update(id: number, input: UpdateNoteInput) {
       const [result] = await db.execute<ResultSetHeader>(
-        `UPDATE notes SET title=COALESCE(?,title), content=COALESCE(?,content)
+        `UPDATE notes SET title=COALESCE(?,title), content=COALESCE(?,content), content_format=COALESCE(?,content_format)
          WHERE user_id = ? AND id = ?`,
-        [input.title ?? null, input.content ?? null, userId, id],
+        [
+          input.title ?? null,
+          input.content ?? null,
+          input.content === undefined ? null : (input.format ?? 'text'),
+          userId,
+          id,
+        ],
       );
       return result.affectedRows === 1;
     },
