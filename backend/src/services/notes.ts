@@ -1,0 +1,81 @@
+import type { Pool } from 'mysql2/promise';
+import { AppError } from '../errors/AppError.js';
+import { noteRepository } from '../repositories/notes.js';
+import type { Note, NoteSummary } from '../types/api.js';
+import type { CreateNoteInput, PageQuery, UpdateNoteInput } from '../validation/schemas.js';
+import { cleanRichText, richExcerpt } from './richText.js';
+
+function prepare<T extends UpdateNoteInput>(input: T): T {
+  if (input.format !== 'html' || input.content === undefined) return input;
+  return { ...input, content: cleanRichText(input.content) };
+}
+
+export function notePreview(content: string): string {
+  const characters = Array.from(content.replace(/\s+/gu, ' ').trim());
+  return characters.length <= 160 ? characters.join('') : characters.slice(0, 159).join('') + '…';
+}
+
+export function noteService(pool: Pool) {
+  async function read(userId: number, id: number): Promise<Note> {
+    const note = await noteRepository(pool, userId).find(id);
+    if (!note) throw new AppError(404, 'Note not found');
+    return note.format === 'html' ? { ...note, content: cleanRichText(note.content) } : note;
+  }
+  return {
+    read,
+    async addCollection(userId: number, name: string) {
+      await noteRepository(pool, userId).addCollection(name);
+    },
+    async list(userId: number, query: PageQuery) {
+      const notes = noteRepository(pool, userId);
+      const [rows, total, workspace] = await Promise.all([
+        notes.list(query),
+        notes.count(query),
+        notes.workspace(),
+      ]);
+      const { page, limit } = query;
+      return {
+        status: 'success',
+        workspace,
+        data: rows.map(
+          ({ content, format, tasks, revision: _revision, ...summary }): NoteSummary => ({
+            taskCount: tasks.length,
+            completed: tasks.filter((t) => t.done).length,
+            ...summary,
+            preview: notePreview(
+              tasks.length
+                ? tasks
+                    .slice(0, 4)
+                    .map((t) => t.text)
+                    .join(' · ')
+                : format === 'html'
+                  ? richExcerpt(content)
+                  : content,
+            ),
+          }),
+        ),
+        meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      };
+    },
+    async create(userId: number, input: CreateNoteInput) {
+      const id = await noteRepository(pool, userId).create(prepare(input));
+      return read(userId, id);
+    },
+    async update(userId: number, id: number, input: UpdateNoteInput) {
+      const updated = await noteRepository(pool, userId).update(id, prepare(input));
+      if (!updated) {
+        if (input.expectedRevision !== undefined && (await noteRepository(pool, userId).find(id))) {
+          throw new AppError(409, 'This note changed. Reload before saving.');
+        }
+        throw new AppError(404, 'Note not found');
+      }
+      return read(userId, id);
+    },
+    async remove(userId: number, id: number) {
+      const removed = await noteRepository(pool, userId).remove(id);
+      if (!removed) throw new AppError(404, 'Note not found');
+    },
+  };
+}
+
+export type NoteService = ReturnType<typeof noteService>;
