@@ -4,7 +4,8 @@
 
 - Confirm successful note saves on the dashboard, including for screen readers. Reloading does not replay the message.
 - Match the local proxy with Node's address rules and keep the single-hop restriction.
-- Test controller, service and database behavior separately. Add a repeatable local performance check for listing and reading notes. No database migration or dependency change is needed.
+- Test controller, service and database behavior separately. Add a repeatable local performance check for listing and reading notes. No database migration is needed.
+- Update the local SonarQube scanner's node-forge dependency to 1.5.0. Runtime dependencies are unchanged.
 
 ## 1.0.0 · 2026-12-28
 
