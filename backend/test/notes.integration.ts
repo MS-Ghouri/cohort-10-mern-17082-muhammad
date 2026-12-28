@@ -35,7 +35,7 @@ describe('Private notes', () => {
       config: loadConfig({ NODE_ENV: 'test' }),
       logger,
       auth,
-      notes: noteService(pool),
+      notes: noteService((userId) => noteRepository(pool, userId)),
       healthCheck: async () => {},
     });
     owner = await auth.register({ name: 'River', email, password: 'Test account9' });
