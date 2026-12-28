@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 · 2026-12-28
+
+- Create, edit, search and recover private notes. Write formatted text, checklists, ideas, journal entries and meeting notes.
+- Organize notes using collections, colors, pins, favorites, archive and trash. Navigate by keyboard or use the mobile drawer.
+- Handle session changes across tabs and warn before stale edits overwrite newer work.
+- Back up MySQL before applying migrations through 007. The [testing guide](docs/testing.md) covers automated checks and the browser walkthrough.
+
+## Development history
 
 ### Added
 
@@ -29,4 +36,4 @@
 
 - Added signup, login, sign out and account details with a protected dashboard and profile.
 - Added a session migration, expiry and revocation, login throttling, request-origin validation and activity logs without credentials.
-- Added responsive ivory and sage screens, local fonts and an original landscape illustration. Note listing, editing and release promotion remain pending.
+- Added responsive ivory and sage screens, local fonts and an original landscape illustration.
