@@ -92,8 +92,14 @@ export function authService(pool: Pool, key: Buffer) {
     async profile(session: Session) {
       const user = await users.findPublic(session.userId);
       if (!user) throw new AppError(401, 'Sign in again');
-      const noteCount = await noteRepository(pool, user.id).count();
-      return { user, noteCount, sessionId: session.id, expiresAt: session.expiresAt };
+      const workspace = await noteRepository(pool, user.id).workspace();
+      return {
+        user,
+        collections: workspace.collections,
+        noteCount: workspace.all,
+        sessionId: session.id,
+        expiresAt: session.expiresAt,
+      };
     },
     async logout(session: Session) {
       await sessions.remove(session.id, session.userId);

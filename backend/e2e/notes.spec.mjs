@@ -32,7 +32,7 @@ async function removeTestAccounts(emails) {
     port: Number(process.env.TEST_DB_PORT ?? settings.TEST_DB_PORT ?? '3308'),
   });
   try {
-    await db.execute('DELETE FROM users WHERE email IN (?,?)', emails);
+    for (const email of emails) await db.execute('DELETE FROM users WHERE email=?', [email]);
   } finally {
     await db.end();
   }
@@ -106,5 +106,105 @@ test('only the owner can reopen, edit and delete a formatted note', async ({ pag
     await expect(page).toHaveURL(/\/login$/);
   } finally {
     await removeTestAccounts([owner, other]);
+  }
+});
+test('organizes different note types and restores a private checklist on mobile', async ({
+  page,
+}) => {
+  const owner = randomUUID() + '@example.org';
+  const password = 'Notes9-' + randomUUID();
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const heading = (name) => page.getByRole('heading', { name, exact: true });
+  const choose = (label, value) => page.getByLabel(label, { exact: true }).selectOption(value);
+  const item = (title) => page.locator('.tile').filter({ has: heading(title) });
+  const fits = async () =>
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  try {
+    await account(page, owner, password, true);
+    await button('New collection').click();
+    await page.getByLabel('Collection name').fill('Studio');
+    await button('Save collection').click();
+    await expect(heading('Studio')).toBeVisible();
+    await page.getByRole('link', { name: 'New note' }).click();
+    await expect(page.getByLabel('Collection', { exact: true })).toHaveValue('Studio');
+    await choose('Note type', 'checklist');
+    await button('sage').click();
+    await button('Pin note').click();
+    await button('Favorite').click();
+    await page.getByLabel('Note title').fill('The Sunday reset');
+    await page.getByLabel('Item 1', { exact: true }).fill('Pick up wildflowers');
+    await button('Add item').click();
+    await page.getByLabel('Item 2', { exact: true }).fill('Plan three simple meals');
+    await page.getByLabel('Complete item 1').check();
+    await button('Save note').click();
+    await expect(heading('Pinned notes')).toBeVisible();
+    await page.reload();
+    const title = 'The Sunday reset';
+    await expect(item(title)).toHaveClass(/tone-sage/);
+    await expect(item(title)).toContainText('1 of 2 complete');
+    for (const [kind, color, category, name, check] of [
+      ['idea', 'sand', 'Ideas', 'A small reading corner', 'Why it matters'],
+      ['journal', 'clay', 'Personal', 'A quiet morning', 'Today I noticed'],
+      ['meeting', 'ivory', 'Work', 'Product team catch-up', 'Decisions'],
+    ]) {
+      await page.getByRole('link', { name: 'New note' }).click();
+      await page.getByLabel('Note title').fill(name);
+      await choose('Note type', kind);
+      await choose('Collection', category);
+      await button(color).click();
+      await button('Insert ' + kind + ' template').click();
+      await expect(heading(check)).toBeVisible();
+      await button('Save note').click();
+      await expect(heading(name)).toBeVisible();
+    }
+    await fits();
+    if (process.env.NOTESIFY_PREVIEW)
+      await page.screenshot({ path: 'test-results/desktop75.png', fullPage: true });
+    await page.keyboard.press('/');
+    await expect(page.getByRole('searchbox')).toBeFocused();
+    await page.getByRole('searchbox').fill('wildflowers');
+    await expect(page.locator('.tile')).toHaveCount(1);
+    await expect(heading(title)).toBeVisible();
+    await page.getByRole('button', { name: /Favorites/ }).click();
+    await expect(heading('Favorites')).toBeVisible();
+    await item(title).getByRole('button', { name: 'Archive note' }).click();
+    await expect(heading('No matching notes')).toBeVisible();
+    await page.getByRole('button', { name: /Archive/ }).click();
+    await item(title).getByRole('button', { name: 'Unarchive' }).click();
+    await expect(heading('No matching notes')).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 780 });
+    async function go(label) {
+      await button('Open sidebar').click();
+      await page.getByRole('dialog').getByRole('button', { name: label }).click();
+    }
+    await go(/All notes/);
+    await expect(heading(title)).toBeVisible();
+    await fits();
+    if (process.env.NOTESIFY_PREVIEW)
+      await page.screenshot({ path: 'test-results/mobile75.png', fullPage: true });
+    await heading(title).click();
+    await page.getByRole('checkbox', { name: 'Plan three simple meals' }).check();
+    await expect(page.getByText('2 of 2 complete')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Plan three simple meals' })).toBeEnabled();
+    await page.reload();
+    await expect(page.getByText('2 of 2 complete')).toBeVisible();
+    await fits();
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await expect(page.getByLabel('Complete item 2')).toBeChecked();
+    await fits();
+    if (process.env.NOTESIFY_PREVIEW)
+      await page.screenshot({ path: 'test-results/editor75.png', fullPage: true });
+    await page.getByRole('link', { name: 'Cancel', exact: true }).click();
+    await item(title).getByRole('button', { name: 'Move to Trash' }).click();
+    await expect(heading(title)).toHaveCount(0);
+    await go(/Trash/);
+    await button('Restore').click();
+    await expect(heading('No matching notes')).toBeVisible();
+    await go('Studio');
+    await expect(heading(title)).toBeVisible();
+  } finally {
+    await removeTestAccounts([owner]);
   }
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom';
 import App from './App';
 
@@ -352,4 +352,160 @@ it('renders allowed rich text while filtering unsafe tags and links', async () =
   expect(document.querySelector('article img')).toBeNull();
   expect(screen.getByText('Unsafe')).not.toHaveAttribute('href');
   expect(screen.getByRole('link', { name: 'Safe' })).toHaveAttribute('href', 'https://example.org');
+});
+describe('Workspace organization', () => {
+  const tasks = [{ text: 'Buy fruit', done: false }];
+  const grocery = {
+    ...note,
+    kind: 'checklist',
+    title: 'Farmers market',
+    tasks,
+    content: '',
+    format: 'html',
+    category: 'Work',
+    favorite: true,
+    color: 'sage',
+    pinned: true,
+  };
+  const library = {
+    collections: ['Personal', 'Work', 'Ideas', 'Market'],
+    all: 3,
+    archive: 1,
+    favorites: 1,
+    trash: 0,
+  };
+  function list(item: object = grocery) {
+    const data = { ...grocery, ...item, completed: 0, taskCount: 1, preview: 'Buy fruit' };
+    return {
+      ...response({}),
+      json: async () => ({
+        status: 'success',
+        data: [data],
+        workspace: library,
+        meta: { page: 1, total: 1, totalPages: 1, limit: 10 },
+      }),
+    } as Response;
+  }
+  function click(name: string | RegExp) {
+    fireEvent.click(screen.getByRole('button', { name }));
+  }
+  function set(name: string, value: string) {
+    fireEvent.change(screen.getByLabelText(name), { target: { value } });
+  }
+  it('creates a custom collection, navigates and searches the entire workspace', async () => {
+    fetchApi
+      .mockResolvedValueOnce(page(1))
+      .mockResolvedValueOnce(response({}, 204))
+      .mockResolvedValue(list());
+    open();
+    await screen.findByText(note.title);
+    click('New collection');
+    set('Collection name', 'Market');
+    click('Save collection');
+    await screen.findByRole('heading', { name: 'Market' });
+    expect(fetchApi).toHaveBeenCalledWith(
+      '/api/notes/collections',
+      expect.objectContaining({ method: 'POST', body: '{"name":"Market"}' }),
+    );
+    expect(fetchApi).toHaveBeenLastCalledWith(
+      '/api/notes?page=1&category=Market',
+      expect.anything(),
+    );
+    fireEvent.keyDown(window, { key: '/' });
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+    set('Search notes', 'fruit');
+    fireEvent.submit(screen.getByRole('search'));
+    await screen.findByText('Search results');
+    expect(fetchApi).toHaveBeenLastCalledWith(
+      '/api/notes?page=1&category=Market&q=fruit',
+      expect.anything(),
+    );
+    click('Clear search');
+    await screen.findByRole('heading', { name: 'Market' });
+    set('Filter by type', 'checklist');
+    await screen.findByText(grocery.title);
+    set('Filter by collection', 'Work');
+    await screen.findByText(grocery.title);
+    set('Sort notes', 'title');
+    await screen.findByText(grocery.title);
+    expect(fetchApi).toHaveBeenLastCalledWith(
+      '/api/notes?page=1&category=Work&kind=checklist&sort=title',
+      expect.anything(),
+    );
+  });
+  it('persists card actions and lets a failed restore be retried', async () => {
+    fetchApi
+      .mockResolvedValueOnce(list())
+      .mockResolvedValueOnce(response({ note: grocery }))
+      .mockResolvedValueOnce(list({ pinned: false }))
+      .mockResolvedValueOnce(response({ note: grocery }))
+      .mockResolvedValueOnce(list({ favorite: false, pinned: false }))
+      .mockResolvedValueOnce(response({ note: grocery }))
+      .mockResolvedValueOnce(page(1))
+      .mockResolvedValueOnce(list({ state: 'trash' }))
+      .mockResolvedValueOnce(response({}, 503))
+      .mockResolvedValueOnce(response({ note: grocery }))
+      .mockResolvedValueOnce(page(1));
+    open();
+    await screen.findByText('Pinned notes');
+    click('Unpin');
+    await screen.findByRole('button', { name: 'Pin' });
+    click('Remove favorite');
+    await screen.findByRole('button', { name: 'Favorite' });
+    click('Move to Trash');
+    await screen.findByText(note.title);
+    click(/Trash 0/);
+    await screen.findByText('Restore');
+    click('Restore');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Retry');
+    click('Restore');
+    await screen.findByText(note.title);
+    expect(fetchApi).toHaveBeenCalledWith(
+      '/api/notes/12',
+      expect.objectContaining({ method: 'PUT', body: '{"state":"active"}' }),
+    );
+  });
+  it('checks an item in the reader and keeps it checked when a later update fails', async () => {
+    fetchApi
+      .mockResolvedValueOnce(response({ note: grocery }))
+      .mockResolvedValueOnce(
+        response({ note: { ...grocery, tasks: [{ text: 'Buy fruit', done: true }] } }),
+      )
+      .mockRejectedValueOnce(new Error('offline'));
+    open('/notes/12');
+    const box = await screen.findByLabelText('Buy fruit');
+    fireEvent.click(box);
+    await screen.findByText('1 of 1 complete');
+    await waitFor(() => expect(box).toBeEnabled());
+    fireEvent.click(box);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t update');
+    expect(box).toBeChecked();
+  });
+  it('edits checklist items, color, category and flags before saving', async () => {
+    fetchApi.mockResolvedValueOnce(response({ note: grocery })).mockResolvedValueOnce(list());
+    const router = createMemoryRouter([{ path: '*', element: <App /> }], {
+      initialEntries: ['/notes/new'],
+    });
+    render(<RouterProvider router={router} />);
+    await screen.findByLabelText('Note title');
+    set('Note title', grocery.title);
+    set('Note type', 'checklist');
+    set('Collection', 'Work');
+    click('sage');
+    click('Pin note');
+    click('Favorite');
+    set('Item 1', 'Buy fruit');
+    expect(screen.getByText('2 words')).toBeVisible();
+    click('Add item');
+    set('Item 2', 'Remove me');
+    fireEvent.click(screen.getByLabelText('Complete item 2'));
+    expect(screen.getByLabelText('Complete item 2')).toBeChecked();
+    click('Remove item 2');
+    click('Save note');
+    await screen.findByText('Pinned notes');
+    expect(fetchApi).toHaveBeenCalledWith(
+      '/api/notes',
+      expect.objectContaining({ body: expect.stringContaining('"kind":"checklist"') }),
+    );
+  });
 });

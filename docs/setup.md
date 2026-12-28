@@ -70,3 +70,11 @@ The API accepts text or sanitized HTML and limits content to 1,000,000 character
 Run `npm test` for the database-independent suites. Run `npm run test:db` to verify MySQL or `npm run check` for all tests, coverage and builds. See [testing](testing.md). After building, `npm run start -w backend` starts the compiled API. Use `npm run preview -w frontend` in a second terminal for the local preview on port 4173.
 
 MySQL DDL can commit independently. Before migrating a database that contains valuable data, take a verified backup. On partial failure, inspect the migration history and actual schema, repair the specific mismatch, then retry. Use a forward migration or restore the backup for recovery. If a migration lock remains after interruption, verify that no migration runner is active and reconcile the schema and history before using Knex migrate.forceFreeMigrationsLock() against the confirmed database. Retry migrations only after verification. The initial down migrations drop tables and are destructive. A Git revert alone cannot restore rows. Before serving traffic after a point-in-time restore, invalidate restored sessions and rotate the signing key on all instances.
+
+## Organize your notes
+
+Run `npm run db:migrate` before deploying the new API. Migration 005 preserves existing text and HTML and adds organization fields. Migration 006 creates private collections. Back up MySQL first. Rolling these migrations back drops organization metadata and checklist items.
+
+Use the sidebar to create a collection, then choose New note. Select a type and color, pin or star the note, and save. For an idea, journal or meeting use the insert button to append a starter template without replacing existing writing. A checklist supports up to 100 items of 300 characters each. Check items in the reader for immediate saving, or in the editor when saving the whole draft.
+
+Search with / or the search field. Filter by collection and type. Sorting applies within pinned and unpinned groups. The profile count reflects active notes. Archive and Trash preserve notes and their flags. Restore returns a note to active notes. Opening a note and confirming Delete permanently removes it, including its checklist. There is no automatic purge.

@@ -1,7 +1,31 @@
 import { z } from 'zod';
 import { cleanHtml } from '../richText';
 
+export const kinds = ['text', 'checklist', 'idea', 'journal', 'meeting'] as const;
+export const colors = ['ivory', 'sage', 'sand', 'clay'] as const;
+export const initialWorkspace = {
+  collections: ['Personal', 'Work', 'Ideas'],
+  all: 0,
+  favorites: 0,
+  archive: 0,
+  trash: 0,
+};
+const workspaceSchema = z.object({
+  collections: z.array(z.string()),
+  all: z.number(),
+  favorites: z.number(),
+  archive: z.number(),
+  trash: z.number(),
+});
+export type WorkspaceData = z.infer<typeof workspaceSchema>;
+const tasks = z.array(z.object({ text: z.string(), done: z.boolean() }));
 const fields = z.object({
+  category: z.string().default('Personal'),
+  kind: z.enum(kinds).default('text'),
+  color: z.enum(colors).default('ivory'),
+  pinned: z.boolean().default(false),
+  favorite: z.boolean().default(false),
+  state: z.enum(['active', 'archive', 'trash']).default('active'),
   id: z.number().int().positive(),
   title: z.string(),
   createdAt: z.iso.datetime(),
@@ -9,7 +33,14 @@ const fields = z.object({
 });
 const pageSchema = z.object({
   status: z.literal('success'),
-  data: z.array(fields.extend({ preview: z.string() })),
+  workspace: workspaceSchema.optional(),
+  data: z.array(
+    fields.extend({
+      preview: z.string(),
+      taskCount: z.number().default(0),
+      completed: z.number().default(0),
+    }),
+  ),
   meta: z.object({
     page: z.number().int().positive(),
     limit: z.number().int().positive().max(50),
@@ -20,7 +51,11 @@ const pageSchema = z.object({
 const detailSchema = z.object({
   status: z.literal('success'),
   data: z.object({
-    note: fields.extend({ content: z.string(), format: z.enum(['text', 'html']).default('text') }),
+    note: fields.extend({
+      tasks: tasks.default([]),
+      content: z.string(),
+      format: z.enum(['text', 'html']).default('text'),
+    }),
   }),
 });
 export type NotePage = z.infer<typeof pageSchema>;
@@ -37,11 +72,12 @@ export async function readNotes(
   id: string | undefined,
   sessionId: string,
   signal: AbortSignal,
+  filters = '',
 ) {
   if (id !== undefined && (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 4294967295)) {
     throw new NoteReadError(404);
   }
-  const path = id === undefined ? '?page=' + page : '/' + encodeURIComponent(id);
+  const path = id === undefined ? '?page=' + page + filters : '/' + encodeURIComponent(id);
   try {
     const response = await fetch('/api/notes' + path, {
       credentials: 'same-origin',
@@ -75,7 +111,7 @@ export class NoteWriteError extends Error {
 async function writeNote(
   sessionId: string,
   method: 'POST' | 'PUT' | 'DELETE',
-  id?: number,
+  id?: number | 'collections',
   body: object = {},
 ) {
   const response = await fetch('/api/notes' + (id === undefined ? '' : '/' + id), {
@@ -93,9 +129,24 @@ async function writeNote(
   return response;
 }
 
+export type Organization = Pick<
+  Note,
+  'kind' | 'category' | 'color' | 'favorite' | 'pinned' | 'tasks'
+>;
+export async function addCollection(session: string, name: string) {
+  await writeNote(session, 'POST', 'collections', { name });
+}
+export async function changeNote(
+  session: string,
+  id: number,
+  patch: Partial<Pick<Note, 'pinned' | 'favorite' | 'state' | 'tasks' | 'kind'>>,
+) {
+  const response = await writeNote(session, 'PUT', id, patch);
+  return detailSchema.parse(await response.json()).data.note;
+}
 export async function saveNote(
   sessionId: string,
-  draft: Pick<Note, 'title' | 'content' | 'format'>,
+  draft: Pick<Note, 'title' | 'content' | 'format'> & Partial<Organization>,
   id?: number,
 ) {
   const response = await writeNote(sessionId, id === undefined ? 'POST' : 'PUT', id, draft);
@@ -109,7 +160,14 @@ export async function saveNote(
     (id !== undefined && id !== saved.id) ||
     saved.title !== draft.title ||
     saved.format !== draft.format ||
-    !sameContent
+    !sameContent ||
+    (draft.kind !== undefined &&
+      (draft.kind !== saved.kind ||
+        draft.category !== saved.category ||
+        draft.color !== saved.color ||
+        draft.pinned !== saved.pinned ||
+        draft.favorite !== saved.favorite ||
+        JSON.stringify(draft.tasks) !== JSON.stringify(saved.tasks)))
   ) {
     throw new Error('Saved note does not match the draft');
   }
