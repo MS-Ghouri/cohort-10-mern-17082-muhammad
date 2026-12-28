@@ -2,7 +2,7 @@
 
 *your daily notes keeper*
 
-**Version 1.0.1** · Cohort 10 project by Muhammad Shayan Ghouri
+**Version 1.0.2** · Cohort 10 project by Muhammad Shayan Ghouri
 
 Notesify is a private notes workspace built with React, Express, TypeScript and MySQL. Sign in to capture an idea, keep a journal or turn a list into a checklist. Each account has its own notes, collections and profile.
 
@@ -62,7 +62,7 @@ See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://
 | DELETE /api/notes/{id} | Permanently deletes your note. Returns 204. |
 | POST /api/auth/logout | Revokes this session and clears its cookie |
 
-Note writes require a trusted Origin, X-Notesify set to web, X-Notesify-Session set to the current profile sessionId and a JSON body. Supply an empty JSON object for deletion. Use a title of 1 to 255 characters and up to 1,000,000 characters including serialized markup. Creation and editing accept up to 12 MiB of JSON. Deletion accepts up to 1 KiB. Send the latest note revision as `expectedRevision` on edits to detect conflicts. A 409 means another edit won. Copy any unsaved work, reload and compare before saving again.
+Note writes require a trusted Origin, X-Notesify set to web, X-Notesify-Session set to the current profile sessionId and a JSON body. For permanent deletion, send the revision shown in the reader as `{"expectedRevision": 3}`. Replace 3 with the actual revision. A missing revision returns 400. If the note changed, reload and review it before confirming deletion again. Use a title of 1 to 255 characters and up to 1,000,000 characters including serialized markup. Creation and editing accept up to 12 MiB of JSON. Deletion accepts up to 1 KiB. Send the latest note revision as `expectedRevision` on edits to detect conflicts. A 409 means another edit won. Copy any unsaved work, reload and compare before saving again.
 
 Account writes require a trusted browser Origin, the `X-Notesify` header set to `web`, and a JSON body up to 8 KiB. Send the displayed profile’s `sessionId` in the logout JSON body. This identifier alone cannot authenticate a request. Refresh on a 409 response. Registration and login share a limit of 10 requests per IP in 15 minutes. Sessions expire after 24 hours.
 
@@ -77,7 +77,7 @@ With both MySQL services running, use `npm run check` and then `npm run test:e2e
 | `npm test` | Database-independent backend and frontend tests |
 | `npm run test:db` | Migrations, account flows, ownership and pagination on the isolated MySQL service |
 | `npm run check` | ESLint, formatting, TypeScript, unit and integration tests with coverage, and both production builds |
-| `npm run test:e2e` | After building, run three browser journeys with Chromium or Chrome installed |
+| `npm run test:e2e` | After building, run four browser journeys with Chromium or Chrome installed |
 | `npm run benchmark` | Time authenticated list and read requests on the isolated test database |
 | `npm run sonar` | Send coverage and code to a configured local SonarQube server |
 | `npm run build` | Compiled backend and frontend assets |

@@ -174,8 +174,21 @@ export default function App() {
       onCount={onCount}
       onExpired={expire}
       onLogout={(error) => {
-        signOutChannel.current?.postMessage(account.sessionId);
-        endSession(account.sessionId, false, error);
+        const id = account.sessionId;
+        endSession(id, false, error);
+        if (!error) {
+          signOutChannel.current?.postMessage(id);
+          return;
+        }
+        // A lost reply can mean either a failed request or a revoked session.
+        // Keep other tabs' drafts until the server confirms this session ended.
+        currentAccount(AbortSignal.timeout(5000))
+          .then((latest) => {
+            if (latest?.sessionId !== id) signOutChannel.current?.postMessage(id);
+          })
+          .catch(() => {
+            // Other tabs will recheck their own session on focus.
+          });
       }}
     />
   ) : (

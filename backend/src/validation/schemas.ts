@@ -51,10 +51,13 @@ function validTasks(input: { kind?: string | undefined; tasks?: unknown[] | unde
   return !input.tasks?.length || input.kind === 'checklist';
 }
 export const createNoteSchema = noteFields.refine(validTasks, 'Tasks require a checklist');
+const revision = z.number().int().positive().max(4294967295);
+export const deleteNoteSchema = z.strictObject({ expectedRevision: revision });
+
 export const updateNoteSchema = noteFields
   .partial()
   .extend({
-    expectedRevision: z.number().int().positive().max(4294967295).optional(),
+    expectedRevision: revision.optional(),
     state: z.enum(['active', 'archive', 'trash']).optional(),
   })
   .refine(validTasks, 'Tasks require a checklist')
