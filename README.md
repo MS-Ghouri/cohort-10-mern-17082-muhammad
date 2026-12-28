@@ -26,7 +26,7 @@ Open [Notesify](http://localhost:5173). Register a test account, open your profi
 
 - `db:init` creates a private `backend/.env` with separate MySQL credentials and a random signing key. Keep it out of Git. See [backend settings](backend/.env.example) and [frontend settings](frontend/.env.example).
 - `db:up` starts MySQL 8.4 and waits for readiness. Development uses port 3307 and a persistent volume. Tests use port 3308, a separate account and temporary storage. Adjust the two ports in `backend/.env` if necessary.
-- `db:migrate` applies pending Knex migrations for users, notes, sessions and collections. Migrations 004–006 preserve existing note text and add format, organization and checklist fields. Rolling back these columns loses the extra data. Run it after pulling schema changes. Back up existing data before migration. MySQL DDL can commit independently and the initial down migrations drop tables.
+- `db:migrate` applies pending Knex migrations for users, notes, sessions and collections. Migrations 004–006 preserve existing note text and add format, organization and checklist fields. Rolling back these columns loses the extra data. Migration 007 adds an edit revision and searchable text for existing rich notes. Run migrations before starting the updated application. Back up existing data before migration. MySQL DDL can commit independently and the initial down migrations drop tables.
 - Stop the app with Ctrl+C and the databases with `npm run db:stop`. For the next run, start at `npm run db:up`. Keep the original database credentials with your local volume.
 
 ## Recovery
@@ -56,7 +56,7 @@ See the [OpenAPI specification](docs/openapi.yaml) or [local Swagger UI](http://
 | DELETE /api/notes/{id} | Permanently deletes your note. Returns 204. |
 | POST /api/auth/logout | Revokes this session and clears its cookie |
 
-Note writes require a trusted Origin, X-Notesify set to web, X-Notesify-Session set to the current profile sessionId and a JSON body. Supply an empty JSON object for deletion. Use a title of 1 to 255 characters and up to 1,000,000 characters including serialized markup. Creation and editing accept up to 6 MiB of JSON. Deletion accepts up to 1 KiB.
+Note writes require a trusted Origin, X-Notesify set to web, X-Notesify-Session set to the current profile sessionId and a JSON body. Supply an empty JSON object for deletion. Use a title of 1 to 255 characters and up to 1,000,000 characters including serialized markup. Creation and editing accept up to 12 MiB of JSON. Deletion accepts up to 1 KiB. Send the latest note revision as expectedRevision on edits to detect conflicts. A 409 means another edit won. Copy any unsaved work, reload and compare before saving again.
 
 Account writes require a trusted browser Origin, the `X-Notesify` header set to `web`, and a JSON body up to 8 KiB. Send the displayed profile’s `sessionId` in the logout JSON body. This identifier alone cannot authenticate a request. Refresh on a 409 response. Registration and login share a limit of 10 requests per IP in 15 minutes. Sessions expire after 24 hours.
 

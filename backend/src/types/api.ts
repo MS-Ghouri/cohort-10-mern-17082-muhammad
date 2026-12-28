@@ -5,6 +5,7 @@ export interface PublicUser {
   createdAt: string;
 }
 export interface Note {
+  revision: number;
   category: string;
   color: 'ivory' | 'sage' | 'sand' | 'clay';
   kind: 'text' | 'checklist' | 'idea' | 'journal' | 'meeting';
@@ -19,7 +20,7 @@ export interface Note {
   createdAt: string;
   updatedAt: string;
 }
-export interface NoteSummary extends Omit<Note, 'content' | 'format' | 'tasks'> {
+export interface NoteSummary extends Omit<Note, 'content' | 'format' | 'tasks' | 'revision'> {
   taskCount: number;
   completed: number;
   preview: string;

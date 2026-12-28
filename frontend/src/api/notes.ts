@@ -52,6 +52,7 @@ const detailSchema = z.object({
   status: z.literal('success'),
   data: z.object({
     note: fields.extend({
+      revision: z.number().int().positive().optional(),
       tasks: tasks.default([]),
       content: z.string(),
       format: z.enum(['text', 'html']).default('text'),
@@ -97,13 +98,15 @@ export async function readNotes(
 export class NoteWriteError extends Error {
   constructor(readonly status: number) {
     super(
-      status === 404
-        ? 'This note is no longer available.'
-        : status === 413
-          ? 'This note is too large. Shorten it and try again.'
-          : status === 400
-            ? 'Check the title and content, then try again.'
-            : 'Couldn’t complete this change. Please try again.',
+      status === 409
+        ? 'This note changed in another tab. Copy your draft before reloading.'
+        : status === 404
+          ? 'This note is no longer available.'
+          : status === 413
+            ? 'This note is too large. Shorten it and try again.'
+            : status === 400
+              ? 'Check the title and content, then try again.'
+              : 'Couldn’t complete this change. Please try again.',
     );
   }
 }
@@ -139,7 +142,9 @@ export async function addCollection(session: string, name: string) {
 export async function changeNote(
   session: string,
   id: number,
-  patch: Partial<Pick<Note, 'pinned' | 'favorite' | 'state' | 'tasks' | 'kind'>>,
+  patch: Partial<Pick<Note, 'pinned' | 'favorite' | 'state' | 'tasks' | 'kind'>> & {
+    expectedRevision?: number | undefined;
+  },
 ) {
   const response = await writeNote(session, 'PUT', id, patch);
   return detailSchema.parse(await response.json()).data.note;
@@ -148,8 +153,12 @@ export async function saveNote(
   sessionId: string,
   draft: Pick<Note, 'title' | 'content' | 'format'> & Partial<Organization>,
   id?: number,
+  expectedRevision?: number,
 ) {
-  const response = await writeNote(sessionId, id === undefined ? 'POST' : 'PUT', id, draft);
+  const response = await writeNote(sessionId, id === undefined ? 'POST' : 'PUT', id, {
+    ...draft,
+    expectedRevision,
+  });
   const saved = detailSchema.parse(await response.json()).data.note;
   // Browser and server serializers use different spellings for breaks and entities.
   const sameContent =
