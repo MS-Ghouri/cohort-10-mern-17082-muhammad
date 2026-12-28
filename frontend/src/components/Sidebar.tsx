@@ -108,7 +108,7 @@ export function Sidebar({ data, session, onExpired }: Props) {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <button aria-label="Save collection" disabled={saving || !name.trim()}>
+          <button type="submit" aria-label="Save collection" disabled={saving || !name.trim()}>
             <Check size={17} />
           </button>
         </form>

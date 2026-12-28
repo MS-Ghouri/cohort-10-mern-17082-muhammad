@@ -232,35 +232,39 @@ function Checklist({
   onExpired: () => void;
 }) {
   const [items, setItems] = useState(note.tasks);
-  const [saving, setSaving] = useState(false);
+  const [pendingIndex, setPendingIndex] = useState<number | null>(null);
+  // Keep the last confirmed tasks intact until the server acknowledges the change.
+  function toggled(index: number | null) {
+    return items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
+  }
+  const visible = pendingIndex === null ? items : toggled(pendingIndex);
   const [failed, setFailed] = useState(false);
   async function toggle(index: number) {
-    setSaving(true);
+    if (pendingIndex !== null) return;
+    setPendingIndex(index);
     setFailed(false);
-    const tasks = items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
-    setItems(tasks);
+    const tasks = toggled(index);
     try {
       const saved = await changeNote(sessionId, note.id, { kind: 'checklist', tasks });
       setItems(saved.tasks);
     } catch (error) {
-      setItems(items);
       if (error instanceof NoteWriteError && error.status === 401) onExpired();
       else setFailed(true);
     } finally {
-      setSaving(false);
+      setPendingIndex(null);
     }
   }
   return (
     <div className="tasks">
       <small>
-        {items.filter((t) => t.done).length} of {items.length} complete
+        {visible.filter((t) => t.done).length} of {items.length} complete
       </small>
-      {items.map((task, i) => (
+      {visible.map((task, i) => (
         <label key={i}>
           <input
             type="checkbox"
             checked={task.done}
-            disabled={saving || note.state === 'trash'}
+            disabled={pendingIndex !== null || note.state === 'trash'}
             onChange={() => toggle(i)}
           />
           <span>{task.text}</span>

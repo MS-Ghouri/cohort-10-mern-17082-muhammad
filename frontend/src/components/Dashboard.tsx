@@ -39,12 +39,12 @@ const symbols = {
 };
 type Summary = NotePage['data'][number];
 export function NoteTags({ note }: { note: Summary | Note }) {
-  const Symbol = symbols[note.kind];
+  const KindIcon = symbols[note.kind];
   return (
     <div className="tags">
       <span>{note.category}</span>
       <small>
-        <Symbol size={14} />
+        <KindIcon size={14} />
         {labels[note.kind]}
       </small>
     </div>
