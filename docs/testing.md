@@ -13,6 +13,12 @@ Run commands in the repository root with the Node.js version in .nvmrc and npm 1
 
 For quicker iterations use `npm test` for database-independent tests or `npm run test:db` for MySQL integration. The GitHub quality job installs locked dependencies and runs the build and browser tests on Linux. SonarQube runs separately because the developer's local server is inaccessible to hosted runners. No local scanner token belongs in a PR.
 
+## Local notes performance
+
+Run `npm run benchmark` from the root with the test MySQL service running. This separate timing check creates a temporary account with 100 formatted notes. It makes authenticated HTTP requests through Express and MySQL, checks the returned data and removes the account afterwards. The list returns ten notes. The read opens one full note.
+
+Each endpoint gets one warm-up and 30 sequential measurements. The report shows the median, 95th percentile and maximum in milliseconds. Every measured request must finish in under 300 ms. This local check includes the test client's overhead and excludes browser rendering, concurrent users and external network latency. Run it separately from CI to avoid shared-runner timing noise.
+
 ## SonarQube Community Build
 
 For a local evaluation instance with the embedded database, start Docker and run this command once.

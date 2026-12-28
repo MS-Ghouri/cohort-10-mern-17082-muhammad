@@ -1,6 +1,6 @@
 {
   "name": "@notesify/backend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "test": "mocha --import=tsx --extension ts \"test/**/*.test.ts\"",
     "test:coverage": "c8 mocha --import=tsx --timeout 30000 \"test/**/*.test.ts\" \"test/**/*.integration.ts\"",
     "migrate": "tsx --env-file-if-exists=.env database/migrate.ts",
+    "benchmark": "mocha --import=tsx --timeout 60000 test/notes.benchmark.ts",
     "test:db": "mocha --import=tsx --timeout 30000 \"test/**/*.integration.ts\""
   },
   "c8": {

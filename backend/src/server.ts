@@ -1,3 +1,4 @@
+import { noteRepository } from './repositories/notes.js';
 import { noteService } from './services/notes.js';
 import { authService } from './services/auth.js';
 import { loadSigningKey } from './config/session.js';
@@ -15,7 +16,7 @@ const app = createApp({
   config,
   logger,
   auth,
-  notes: noteService(pool),
+  notes: noteService((userId) => noteRepository(pool, userId)),
   healthCheck: () => checkDatabase(pool),
 });
 const server = app.listen(config.PORT, '127.0.0.1', () => {
