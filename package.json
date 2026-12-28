@@ -1,6 +1,6 @@
 {
   "name": "notesify",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "workspaces": [
     "backend",
@@ -27,6 +27,7 @@
     "db:up": "docker compose --env-file backend/.env up -d --wait",
     "db:stop": "docker compose --env-file backend/.env stop",
     "db:migrate": "npm run migrate -w backend",
+    "benchmark": "npm run benchmark -w backend",
     "test:db": "npm run test:db -w backend",
     "test:e2e": "playwright test --config backend/e2e/playwright.config.mjs",
     "sonar": "node scripts/sonar.mjs"
@@ -56,7 +57,7 @@
     "parse5": "8.1.1",
     "@sonar/scan": {
       "axios": "1.23.0",
-      "node-forge": "1.4.6"
+      "node-forge": "1.5.0"
     }
   }
 }

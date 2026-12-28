@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Notesify API
-  version: 1.0.0
+  version: 1.0.1
   description: |
     Health, account access, profile and private note management are available.
     Account and note writes require an allowed browser Origin and the X-Notesify header.

@@ -145,8 +145,13 @@ describe('Authenticated accounts on MySQL', () => {
     await attempt('192.0.2.2, 192.0.2.1').expect(429);
     await attempt('192.0.2.2').expect(400);
     const trust = server.get('trust proxy fn') as (address: string, hop: number) => boolean;
+    for (const local of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) {
+      expect(trust(local, 0)).to.equal(true);
+      expect(trust(local, 1)).to.equal(false);
+    }
+    expect(trust('127.0.0.2', 0)).to.equal(false);
+    expect(trust('::ffff:192.0.2.3', 0)).to.equal(false);
     expect(trust('192.0.2.3', 0)).to.equal(false);
-    expect(trust('127.0.0.1', 1)).to.equal(false);
   });
   it('can create independent accounts concurrently', async () => {
     const server = app();
