@@ -1700,3 +1700,22 @@ dd {
     align-items: flex-end;
   }
 }
+
+.save-notice {
+  position: fixed;
+  z-index: 10;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1.2rem;
+  border-radius: 2rem;
+  background: var(--forest);
+  color: var(--ivory);
+  box-shadow: 0 5px 18px #203e3326;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}

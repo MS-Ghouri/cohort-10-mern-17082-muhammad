@@ -2,7 +2,7 @@
 
 *your daily notes keeper*
 
-**Version 1.0.0** · Cohort 10 project by Muhammad Shayan Ghouri
+**Version 1.0.1** · Cohort 10 project by Muhammad Shayan Ghouri
 
 Notesify is a private notes workspace built with React, Express, TypeScript and MySQL. Sign in to capture an idea, keep a journal or turn a list into a checklist. Each account has its own notes, collections and profile.
 
@@ -10,7 +10,7 @@ Notesify is a private notes workspace built with React, Express, TypeScript and 
 
 - Choose Text, Checklist, Idea, Journal or Meeting. Add formatting, insert an optional template or check off items directly in the reader.
 - Organize notes with collections, colors, pins and favorites. Search and filter before pagination, sort by title or last update, and switch between grid and list views.
-- Archive a note or move it to Trash to keep it recoverable. Restore returns it to active notes. Confirming Delete in the reader permanently removes the note. Failed saves keep the editor open with your draft.
+- Archive a note or move it to Trash to keep it recoverable. Restore returns it to active notes. Confirming Delete in the reader permanently removes the note. A short “Note saved” message confirms successful saves. Failed saves keep the editor open with your draft.
 
 ## Run locally
 
@@ -78,6 +78,7 @@ With both MySQL services running, use `npm run check` and then `npm run test:e2e
 | `npm run test:db` | Migrations, account flows, ownership and pagination on the isolated MySQL service |
 | `npm run check` | ESLint, formatting, TypeScript, unit and integration tests with coverage, and both production builds |
 | `npm run test:e2e` | After building, run three browser journeys with Chromium or Chrome installed |
+| `npm run benchmark` | Time authenticated list and read requests on the isolated test database |
 | `npm run sonar` | Send coverage and code to a configured local SonarQube server |
 | `npm run build` | Compiled backend and frontend assets |
 
