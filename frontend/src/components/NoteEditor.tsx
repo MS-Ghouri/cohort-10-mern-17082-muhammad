@@ -82,7 +82,7 @@ export function NoteEditor({ note, collections, sessionId, back, afterSave, onEx
         note?.revision,
       );
       saved.current = true;
-      void navigate(afterSave, { replace: true });
+      void navigate(afterSave, { replace: true, state: { noteSaved: true } });
     } catch (reason) {
       setSaving(false);
       if (reason instanceof NoteWriteError && reason.status === 401) return onExpired();

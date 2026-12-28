@@ -60,6 +60,12 @@ test('only the owner can reopen, edit and delete a formatted note', async ({ pag
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(editor.locator('strong')).toHaveText(content);
     await button('Save note').click();
+    const saved = page.getByText('Note saved', { exact: true });
+    await expect(saved).toBeVisible();
+    await expect(saved).toBeHidden({ timeout: 7000 });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'My notes' })).toBeVisible();
+    await expect(saved).toHaveCount(0);
     await page.getByRole('heading', { name: title, level: 3 }).click();
     await expect(page.locator('article strong')).toHaveText(content);
     await page.reload();
