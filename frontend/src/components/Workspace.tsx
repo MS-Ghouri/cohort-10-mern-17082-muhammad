@@ -10,7 +10,7 @@ import { Sidebar, SearchBar } from './Sidebar';
 interface Props {
   account: Account;
   onCount: (total: number) => void;
-  onLogout: () => void;
+  onLogout: (error?: string) => void;
   onExpired: () => void;
 }
 export function Workspace({ account, onLogout, onExpired, onCount }: Props) {
@@ -24,17 +24,16 @@ export function Workspace({ account, onLogout, onExpired, onCount }: Props) {
   const editing = !!useMatch('/notes/:id/edit');
   const profile = useMatch('/profile') !== null;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   async function logout() {
     setBusy(true);
-    setError('');
     try {
       await signOut(account.sessionId);
       onLogout();
     } catch (reason) {
-      setBusy(false);
-      setError(
-        reason instanceof AccountError ? reason.message : 'Check your connection and try again.',
+      // The server may have revoked the cookie before its response was lost.
+      const reasonText = reason instanceof AccountError ? reason.message : 'Check your connection.';
+      onLogout(
+        'Couldn’t log out with confirmation. ' + reasonText + ' Refresh to check the session.',
       );
     }
   }
@@ -65,11 +64,6 @@ export function Workspace({ account, onLogout, onExpired, onCount }: Props) {
             )}
           </nav>
         </header>
-        {error && (
-          <p role="alert" className="notice error">
-            Couldn’t log out. {error}
-          </p>
-        )}
         {profile ? (
           <main className="profile">
             <Link to="/dashboard">

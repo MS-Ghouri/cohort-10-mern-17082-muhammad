@@ -8,9 +8,10 @@ interface Props {
   mode: 'login' | 'signup';
   onSuccess: (account: SignedIn) => void;
   expired: boolean;
+  logoutError?: string;
 }
 
-export function AccountForm({ mode, onSuccess, expired }: Props) {
+export function AccountForm({ mode, onSuccess, expired, logoutError }: Props) {
   const signup = mode === 'signup';
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -128,6 +129,11 @@ export function AccountForm({ mode, onSuccess, expired }: Props) {
               ? 'Start keeping your notes in one place.'
               : 'Log in to pick up where you left off.'}
           </p>
+          {logoutError && !signup && (
+            <p role="alert" className="error notice">
+              {logoutError}
+            </p>
+          )}
           {expired && !signup && (
             <p role="status" className="notice">
               Your session ended. Please log in again.

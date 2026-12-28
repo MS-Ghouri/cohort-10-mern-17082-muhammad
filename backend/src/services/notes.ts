@@ -37,21 +37,23 @@ export function noteService(pool: Pool) {
       return {
         status: 'success',
         workspace,
-        data: rows.map(({ content, format, tasks, ...summary }): NoteSummary => ({
-          taskCount: tasks.length,
-          completed: tasks.filter((t) => t.done).length,
-          ...summary,
-          preview: notePreview(
-            tasks.length
-              ? tasks
-                  .slice(0, 4)
-                  .map((t) => t.text)
-                  .join(' · ')
-              : format === 'html'
-                ? richExcerpt(content)
-                : content,
-          ),
-        })),
+        data: rows.map(
+          ({ content, format, tasks, revision: _revision, ...summary }): NoteSummary => ({
+            taskCount: tasks.length,
+            completed: tasks.filter((t) => t.done).length,
+            ...summary,
+            preview: notePreview(
+              tasks.length
+                ? tasks
+                    .slice(0, 4)
+                    .map((t) => t.text)
+                    .join(' · ')
+                : format === 'html'
+                  ? richExcerpt(content)
+                  : content,
+            ),
+          }),
+        ),
         meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
       };
     },
@@ -61,7 +63,12 @@ export function noteService(pool: Pool) {
     },
     async update(userId: number, id: number, input: UpdateNoteInput) {
       const updated = await noteRepository(pool, userId).update(id, prepare(input));
-      if (!updated) throw new AppError(404, 'Note not found');
+      if (!updated) {
+        if (input.expectedRevision !== undefined && (await noteRepository(pool, userId).find(id))) {
+          throw new AppError(409, 'This note changed. Reload before saving.');
+        }
+        throw new AppError(404, 'Note not found');
+      }
       return read(userId, id);
     },
     async remove(userId: number, id: number) {

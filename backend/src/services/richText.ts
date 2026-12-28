@@ -49,6 +49,10 @@ export function cleanRichText(content: string): string {
   return html;
 }
 
+export function searchableText(html: string) {
+  return richExcerpt(html).replace(/\s+/gu, ' ').trim();
+}
+
 export function richExcerpt(prefix: string): string {
   let text = '';
   const parser = new Parser({

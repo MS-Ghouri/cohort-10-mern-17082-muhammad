@@ -6,7 +6,7 @@ info:
     Health, account access, profile and private note management are available.
     Account and note writes require an allowed browser Origin and the X-Notesify header.
     Note writes also require the current session ID and a JSON body (empty object for DELETE).
-    Create and edit accept up to 6 MiB of JSON. Delete accepts up to 1 KiB.
+    Create and edit accept up to 12 MiB of JSON. Delete accepts up to 1 KiB.
     The server limits login and registration attempts per IP for 15 minutes.
     Use UTC timestamps. Only the authenticated owner can access a note.
 servers:
@@ -237,6 +237,7 @@ paths:
         '401': { $ref: '#/components/responses/Failure' }
         '404': { $ref: '#/components/responses/Failure' }
         '413': { $ref: '#/components/responses/Failure' }
+        '409': { description: The revision changed. Reload the note before saving. }
     delete:
       summary: Permanently delete an owned note
       parameters:
@@ -378,7 +379,7 @@ components:
     Tasks:
       type: array
       maxItems: 100
-      description: Only a checklist accepts nonempty tasks. Send kind and tasks together when changing type.
+      description: Always send kind as checklist with nonempty tasks, even if the type is unchanged. Empty tasks may omit kind. Changing kind requires tasks.
       items:
         type: object
         additionalProperties: false
@@ -388,6 +389,14 @@ components:
           done: { type: boolean }
     CreateNote:
       type: object
+      if:
+        required: [tasks]
+        properties:
+          tasks: { minItems: 1 }
+      then:
+        required: [kind]
+        properties:
+          kind: { const: checklist }
       additionalProperties: false
       required: [title]
       properties:
@@ -402,10 +411,20 @@ components:
         format: { $ref: '#/components/schemas/Format' }
     UpdateNote:
       type: object
+      if:
+        required: [tasks]
+        properties:
+          tasks: { minItems: 1 }
+      then:
+        required: [kind]
+        properties:
+          kind: { const: checklist }
       additionalProperties: false
       minProperties: 1
+      not: { required: [expectedRevision], maxProperties: 1 }
       dependentRequired: { format: [content], kind: [tasks] }
       properties:
+        expectedRevision: { type: integer, minimum: 1, maximum: 4294967295, description: Use the revision read before editing to reject stale writes. }
         category: { $ref: '#/components/schemas/Category' }
         kind: { $ref: '#/components/schemas/Kind' }
         color: { type: string, enum: [ivory, sage, sand, clay] }
@@ -427,8 +446,9 @@ components:
         createdAt: { type: string, format: date-time }
     Note:
       type: object
-      required: [id, title, content, format, createdAt, updatedAt]
+      required: [id, revision, title, content, format, createdAt, updatedAt]
       properties:
+        revision: { type: integer, minimum: 1 }
         category: { $ref: '#/components/schemas/Category' }
         kind: { $ref: '#/components/schemas/Kind' }
         color: { type: string, enum: [ivory, sage, sand, clay] }

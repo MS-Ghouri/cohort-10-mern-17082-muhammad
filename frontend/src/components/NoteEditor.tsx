@@ -79,6 +79,7 @@ export function NoteEditor({ note, collections, sessionId, back, afterSave, onEx
         sessionId,
         { title: title.trim(), content, format, ...(customized ? { ...options, tasks } : {}) },
         note?.id,
+        note?.revision,
       );
       saved.current = true;
       void navigate(afterSave, { replace: true });

@@ -68,7 +68,17 @@ test('only the owner can reopen, edit and delete a formatted note', async ({ pag
     const secondTab = await page.context().newPage();
     await secondTab.goto(privateURL);
     await expect(secondTab.locator('article strong')).toHaveText(content);
+    // The server has revoked access, but the browser receives no usable reply.
+    await page.route(
+      '**/api/auth/logout',
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await logout(page);
+    await expect(page.getByRole('alert')).toContainText('Couldn’t log out');
     await expect(secondTab).toHaveURL(/\/login$/);
     await expect(secondTab.getByText(content)).toHaveCount(0);
     await secondTab.close();
@@ -154,7 +164,12 @@ test('organizes different note types and restores a private checklist on mobile'
       await choose('Note type', kind);
       await choose('Collection', category);
       await button(color).click();
+      if (kind === 'journal') await page.clock.setFixedTime(new Date('2025-01-04T12:00:00'));
       await button('Insert ' + kind + ' template').click();
+      if (kind === 'journal') {
+        await expect(heading('January 4, 2025')).toBeVisible();
+        await page.clock.setFixedTime(new Date());
+      }
       await expect(heading(check)).toBeVisible();
       await button('Save note').click();
       await expect(heading(name)).toBeVisible();
@@ -185,9 +200,16 @@ test('organizes different note types and restores a private checklist on mobile'
     if (process.env.NOTESIFY_PREVIEW)
       await page.screenshot({ path: 'test-results/mobile75.png', fullPage: true });
     await heading(title).click();
+    const stale = await page.context().newPage();
+    await stale.goto(page.url());
+    const oldBox = stale.getByRole('checkbox', { name: 'Plan three simple meals' });
+    await expect(oldBox).not.toBeChecked();
     await page.getByRole('checkbox', { name: 'Plan three simple meals' }).check();
     await expect(page.getByText('2 of 2 complete')).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Plan three simple meals' })).toBeEnabled();
+    await oldBox.click();
+    await expect(stale.getByRole('alert')).toContainText('changed in another tab');
+    await stale.close();
     await page.reload();
     await expect(page.getByText('2 of 2 complete')).toBeVisible();
     await fits();
@@ -204,6 +226,49 @@ test('organizes different note types and restores a private checklist on mobile'
     await expect(heading('No matching notes')).toBeVisible();
     await go('Studio');
     await expect(heading(title)).toBeVisible();
+  } finally {
+    await removeTestAccounts([owner]);
+  }
+});
+
+test('uses the keyboard for account validation, navigation and recovery on narrow screens', async ({
+  page,
+}) => {
+  const owner = randomUUID() + '@example.org';
+  const password = 'Notes9-' + randomUUID();
+  await page.setViewportSize({ width: 320, height: 780 });
+  try {
+    await page.goto('/signup');
+    await page.getByRole('button', { name: 'Create account', exact: true }).press('Enter');
+    await expect(page.locator('#name')).toBeFocused();
+    await page.keyboard.type('River Lee');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#email')).toBeFocused();
+    await page.keyboard.type(owner);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(password);
+    await page.keyboard.press('Enter');
+    const drawer = page.getByRole('button', { name: 'Open sidebar' });
+    await drawer.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeFocused();
+    await page.getByRole('link', { name: 'New note' }).press('Enter');
+    await page.getByRole('button', { name: 'Save note' }).press('Enter');
+    await expect(page.getByLabel('Note title')).toBeFocused();
+    await page.getByRole('link', { name: 'Cancel', exact: true }).press('Enter');
+    await page.getByRole('link', { name: 'My profile' }).press('Enter');
+    await expect(page.getByText(owner)).toBeVisible();
+    await page.goto('/unknown-page');
+    await page.getByRole('link', { name: 'Back to Notesify' }).press('Enter');
+    await expect(page).toHaveURL(/dashboard$/);
+    await page.getByRole('button', { name: 'Log out' }).press('Enter');
+    await expect(page.locator('#email')).toBeVisible();
+    await page.locator('#email').fill(owner);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(password);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/dashboard$/);
   } finally {
     await removeTestAccounts([owner]);
   }

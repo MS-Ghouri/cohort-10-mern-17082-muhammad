@@ -198,6 +198,12 @@ describe('Private notes', () => {
     const text = '🌿'.repeat(1000000);
     const created = await write('post').send({ title: 'Garden', content: text }).expect(201);
     expect(created.body.data.note.content === text).to.equal(true);
+    const escaped = '\\ud83c\\udf3f'.repeat(1_000_000);
+    const saved = await write('put', '/' + created.body.data.note.id)
+      .type('json')
+      .send('{"content":"' + escaped + '"}')
+      .expect(200);
+    expect(saved.body.data.note.content === text).to.equal(true);
     await write('delete', '/' + created.body.data.note.id)
       .send({})
       .expect(204);
@@ -314,6 +320,52 @@ describe('Private notes', () => {
       await write('delete', '/' + noteId)
         .send({})
         .expect(204);
+  });
+  it('searches visible HTML, distinct paragraphs and individual checklist strings', async () => {
+    const created = await write('post')
+      .send({
+        title: 'Math',
+        format: 'html',
+        content: '<p>2 &lt; 3</p><p>Fresh</p><p>thought</p>',
+        kind: 'checklist',
+        tasks: [{ text: 'Buy "milk"', done: false }],
+      })
+      .expect(201);
+    const path = '/' + created.body.data.note.id;
+    try {
+      for (const text of ['2 < 3', 'Fresh thought', 'Buy "milk"']) {
+        const q = '?q=' + encodeURIComponent(text);
+        const result = (await get(q).expect(200)).body;
+        expect(result.meta.total).to.equal(1);
+        expect(result.data[0].title).to.equal('Math');
+        expect((await get(q, other)).body.meta.total).to.equal(0);
+      }
+      await write('put', path).send({ content: 'Other' }).expect(200);
+      expect((await get('?q=Fresh%20thought')).body.meta.total).to.equal(0);
+    } finally {
+      await write('delete', path).send({}).expect(204);
+    }
+  });
+  it('rejects a stale checklist change without revealing another owner’s revision', async () => {
+    const tasks = [{ text: 'First', done: false }];
+    const created = await write('post')
+      .send({ title: 'Shared tabs', kind: 'checklist', tasks })
+      .expect(201);
+    const { id, revision: expectedRevision } = created.body.data.note;
+    const path = '/' + id;
+    try {
+      const latest = [...tasks, { text: 'Added elsewhere', done: false }];
+      await write('put', path).send({ expectedRevision }).expect(400);
+      await write('put', path)
+        .send({ expectedRevision, kind: 'checklist', tasks: latest })
+        .expect(200);
+      const patch = { expectedRevision, kind: 'checklist', tasks: [{ text: 'First', done: true }] };
+      await write('put', path, other).send(patch).expect(404);
+      await write('put', path).send(patch).expect(409);
+      expect((await get(path)).body.data.note.tasks).to.deep.equal(latest);
+    } finally {
+      await write('delete', path).send({}).expect(204);
+    }
   });
   it('rejects invalid note settings and unsupported filters', async () => {
     for (const body of [

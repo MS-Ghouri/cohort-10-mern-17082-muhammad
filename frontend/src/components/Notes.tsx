@@ -191,7 +191,7 @@ function NotesView({
           </div>
           {result.kind === 'checklist' && (
             <Checklist
-              key={result.updatedAt}
+              key={result.revision ?? result.updatedAt}
               note={result}
               sessionId={sessionId}
               onExpired={onExpired}
@@ -231,25 +231,35 @@ function Checklist({
   sessionId: string;
   onExpired: () => void;
 }) {
-  const [items, setItems] = useState(note.tasks);
+  const [confirmed, setConfirmed] = useState(note);
+  const items = confirmed.tasks;
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   // Keep the last confirmed tasks intact until the server acknowledges the change.
   function toggled(index: number | null) {
     return items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
   }
   const visible = pendingIndex === null ? items : toggled(pendingIndex);
-  const [failed, setFailed] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   async function toggle(index: number) {
     if (pendingIndex !== null) return;
     setPendingIndex(index);
-    setFailed(false);
+    setErrorMessage('');
     const tasks = toggled(index);
     try {
-      const saved = await changeNote(sessionId, note.id, { kind: 'checklist', tasks });
-      setItems(saved.tasks);
+      const saved = await changeNote(sessionId, note.id, {
+        kind: 'checklist',
+        tasks,
+        expectedRevision: confirmed.revision,
+      });
+      setConfirmed(saved);
     } catch (error) {
       if (error instanceof NoteWriteError && error.status === 401) onExpired();
-      else setFailed(true);
+      else
+        setErrorMessage(
+          error instanceof NoteWriteError && error.status === 409
+            ? 'This checklist changed in another tab. Reload to see the latest items.'
+            : 'Couldn’t update this item. Try again.',
+        );
     } finally {
       setPendingIndex(null);
     }
@@ -270,7 +280,7 @@ function Checklist({
           <span>{task.text}</span>
         </label>
       ))}
-      {failed && <p role="alert">Couldn’t update this item. Try again.</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
     </div>
   );
 }

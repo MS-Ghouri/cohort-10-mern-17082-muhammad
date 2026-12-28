@@ -2,8 +2,11 @@ import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { CreateNoteInput, PageQuery, UpdateNoteInput } from '../validation/schemas.js';
 import type { Note } from '../types/api.js';
 
+import { searchableText } from '../services/richText.js';
+
 interface NoteRow extends RowDataPacket {
   id: number;
+  revision: number;
   title: string;
   content: string | null;
   content_format: Note['format'];
@@ -18,10 +21,11 @@ interface NoteRow extends RowDataPacket {
   tasks: Note['tasks'] | null;
 }
 const columns =
-  'id,title,content_format,category,color,kind,pinned,favorite,lifecycle,tasks,created_at,updated_at';
+  'id,revision,title,content_format,category,color,kind,pinned,favorite,lifecycle,tasks,created_at,updated_at';
 function toNote(row: NoteRow): Note {
   return {
     id: row.id,
+    revision: row.revision,
     title: row.title,
     content: row.content ?? '',
     format: row.content_format,
@@ -54,9 +58,10 @@ function filters(userId: number, query: Partial<PageQuery>) {
     args.push(kind);
   }
   if (q) {
-    conditions.push(`(LOCATE(?,title)>0 OR LOCATE(?,CASE WHEN content_format='html' THEN
- REPLACE(REGEXP_REPLACE(content,'<[^>]*>',''),'&amp;','&') ELSE content END)>0
- OR LOCATE(LOWER(?),LOWER(JSON_UNQUOTE(JSON_EXTRACT(tasks,'$[*].text'))))>0)`);
+    conditions.push(`(LOCATE(?,title)>0 OR LOCATE(?,COALESCE(search_text,content))>0
+      OR EXISTS (SELECT 1 FROM JSON_TABLE(COALESCE(tasks,JSON_ARRAY()),'$[*]'
+        COLUMNS (item_text VARCHAR(300) PATH '$.text')) AS items
+        WHERE LOCATE(LOWER(?),LOWER(items.item_text))>0))`);
     args.push(q, q, q);
   }
   return { where: conditions.join(' AND '), args };
@@ -100,7 +105,7 @@ export function noteRepository(db: Pool, userId: number) {
     },
     async create(input: CreateNoteInput) {
       const [result] = await db.execute<ResultSetHeader>(
-        'INSERT INTO notes(user_id,title,content,content_format,category,color,kind,pinned,favorite,tasks) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO notes(user_id,title,content,content_format,category,color,kind,pinned,favorite,tasks,search_text) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
         [
           userId,
           input.title,
@@ -112,6 +117,7 @@ export function noteRepository(db: Pool, userId: number) {
           input.pinned ?? false,
           input.favorite ?? false,
           JSON.stringify(input.tasks ?? []),
+          input.format === 'html' ? searchableText(input.content ?? '') : null,
         ],
       );
       return result.insertId;
@@ -142,10 +148,14 @@ export function noteRepository(db: Pool, userId: number) {
     },
     async update(id: number, input: UpdateNoteInput) {
       const [result] = await db.execute<ResultSetHeader>(
-        `UPDATE notes SET title=COALESCE(?,title),content=COALESCE(?,content),content_format=COALESCE(?,content_format),
+        `UPDATE notes SET revision=revision+1,search_text=IF(? IS NULL,search_text,?),title=COALESCE(?,title),content=COALESCE(?,content),content_format=COALESCE(?,content_format),
  category=COALESCE(?,category),color=COALESCE(?,color),kind=COALESCE(?,kind),pinned=COALESCE(?,pinned),favorite=COALESCE(?,favorite),lifecycle=COALESCE(?,lifecycle),tasks=COALESCE(CAST(? AS JSON),tasks)
- WHERE user_id=? AND id=?`,
+ WHERE user_id=? AND id=? AND (? IS NULL OR revision=?)`,
         [
+          input.content === undefined ? null : 1,
+          input.format === 'html' && input.content !== undefined
+            ? searchableText(input.content)
+            : null,
           input.title ?? null,
           input.content ?? null,
           input.content === undefined ? null : (input.format ?? 'text'),
@@ -158,6 +168,8 @@ export function noteRepository(db: Pool, userId: number) {
           input.tasks ? JSON.stringify(input.tasks) : null,
           userId,
           id,
+          input.expectedRevision ?? null,
+          input.expectedRevision ?? null,
         ],
       );
       return result.affectedRows === 1;

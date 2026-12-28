@@ -232,12 +232,12 @@ function Toolbar({ editor }: { editor: Editor }) {
 }
 
 const templates = {
-  idea: '<h2>The idea</h2><p></p><h2>Why it matters</h2><p></p><h2>First step</h2><p></p>',
-  journal:
+  idea: () => '<h2>The idea</h2><p></p><h2>Why it matters</h2><p></p><h2>First step</h2><p></p>',
+  journal: () =>
     '<h2>' +
     new Date().toLocaleDateString('en-US', { dateStyle: 'long' }) +
     '</h2><p></p><h3>Today I noticed</h3><p></p><h3>I’m grateful for</h3><p></p>',
-  meeting:
+  meeting: () =>
     '<h2>Agenda</h2><p></p><h2>Decisions</h2><p></p><h2>Action items</h2><ul><li><p></p></li></ul>',
 };
 interface Props {
@@ -285,7 +285,7 @@ export default function RichEditor({ kind, note, disabled, onChange }: Props) {
           type="button"
           className="insert-template"
           disabled={disabled}
-          onClick={() => editor.chain().focus('end').insertContent(templates[kind]).run()}
+          onClick={() => editor.chain().focus('end').insertContent(templates[kind]()).run()}
         >
           <span aria-hidden="true">+</span> Insert {kind} template
         </button>
