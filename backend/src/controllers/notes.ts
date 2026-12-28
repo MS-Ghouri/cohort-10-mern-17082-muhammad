@@ -9,6 +9,7 @@ import {
   collectionSchema,
   createNoteSchema,
   updateNoteSchema,
+  deleteNoteSchema,
   listNotesQuerySchema,
   noteIdParamSchema,
   type PageQuery,
@@ -101,11 +102,19 @@ export function noteRoutes(notes: NoteService, logger: Logger, origins: string[]
       res.json({ status: 'success', data: { note } });
     },
   );
-  router.delete('/:id', validId, trusted, sameTab, json({ limit: '1kb' }), async (req, res) => {
-    const { userId }: Session = res.locals.session;
-    await notes.remove(userId, res.locals.params.id);
-    logger.info({ requestId: req.id, userId }, 'Deleted note');
-    res.status(204).end();
-  });
+  router.delete(
+    '/:id',
+    validId,
+    trusted,
+    sameTab,
+    json({ limit: '1kb' }),
+    validate('body', deleteNoteSchema),
+    async (req, res) => {
+      const { userId }: Session = res.locals.session;
+      await notes.remove(userId, res.locals.params.id, res.locals.body.expectedRevision);
+      logger.info({ requestId: req.id, userId }, 'Deleted note');
+      res.status(204).end();
+    },
+  );
   return router;
 }

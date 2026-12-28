@@ -83,14 +83,15 @@ describe('MySQL storage', () => {
     expect(await mine.find(id)).to.include({ title, content: '' });
     expect(await theirs.find(id)).to.equal(undefined);
     expect(await theirs.update(id, { title: 'Wrong owner' })).to.equal(false);
-    expect(await theirs.remove(id)).to.equal(false);
+    expect(await theirs.remove(id, 1)).to.equal(false);
     expect(await theirs.list({ page: 1, limit: 10 })).to.deep.equal([]);
     expect(await theirs.count()).to.equal(0);
     expect(await mine.update(id, { content: 'Saved' })).to.equal(true);
     expect(await mine.find(id)).to.include({ title, content: 'Saved' });
     expect(await mine.update(id, { title: 'Edited' })).to.equal(true);
     expect(await mine.find(id)).to.include({ title: 'Edited', content: 'Saved' });
-    expect(await mine.remove(id)).to.equal(true);
+    expect(await mine.remove(id, 1)).to.equal(false);
+    expect(await mine.remove(id, 3)).to.equal(true);
     expect(await mine.find(id)).to.equal(undefined);
   });
   it('paginates in a stable order and cascades deletion only for the selected user', async () => {

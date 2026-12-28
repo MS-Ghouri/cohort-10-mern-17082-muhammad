@@ -52,7 +52,7 @@ const detailSchema = z.object({
   status: z.literal('success'),
   data: z.object({
     note: fields.extend({
-      revision: z.number().int().positive().optional(),
+      revision: z.number().int().positive(),
       tasks: tasks.default([]),
       content: z.string(),
       format: z.enum(['text', 'html']).default('text'),
@@ -182,7 +182,7 @@ export async function saveNote(
   }
 }
 
-export async function deleteNote(sessionId: string, id: number) {
-  const response = await writeNote(sessionId, 'DELETE', id);
+export async function deleteNote(sessionId: string, id: number, expectedRevision: number) {
+  const response = await writeNote(sessionId, 'DELETE', id, { expectedRevision });
   if (response.status !== 204) throw new Error('Deletion not confirmed');
 }

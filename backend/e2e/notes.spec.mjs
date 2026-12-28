@@ -1,3 +1,5 @@
+// @ts-check
+/** @typedef {import('@playwright/test').Page} Page */
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { createConnection } from 'mysql2/promise';
@@ -7,6 +9,12 @@ import { existsSync, readFileSync } from 'node:fs';
 const envFile = new URL('../.env', import.meta.url);
 const settings = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
 
+/**
+ * @param {Page} page
+ * @param {string} email
+ * @param {string} password
+ * @param {boolean} signup
+ */
 async function account(page, email, password, signup) {
   await page.goto(signup ? '/signup' : '/login');
   if (signup) await page.locator('#name').fill('River Lee');
@@ -18,11 +26,13 @@ async function account(page, email, password, signup) {
   await expect(page.getByRole('heading', { name: 'My notes' })).toBeVisible();
 }
 
+/** @param {Page} page */
 async function logout(page) {
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 }
 
+/** @param {string[]} emails */
 async function removeTestAccounts(emails) {
   const db = await createConnection({
     host: '127.0.0.1',
@@ -44,7 +54,7 @@ test('only the owner can reopen, edit and delete a formatted note', async ({ pag
   const password = 'Notes9-' + randomUUID();
   const title = 'Morning checklist';
   const content = 'Pack a sketchbook';
-  const button = (name) => page.getByRole('button', { name, exact: true });
+  const button = (/** @type {string} */ name) => page.getByRole('button', { name, exact: true });
   try {
     await account(page, owner, password, true);
     await page.getByRole('link', { name: 'New note' }).click();
@@ -129,10 +139,12 @@ test('organizes different note types and restores a private checklist on mobile'
 }) => {
   const owner = randomUUID() + '@example.org';
   const password = 'Notes9-' + randomUUID();
-  const button = (name) => page.getByRole('button', { name, exact: true });
-  const heading = (name) => page.getByRole('heading', { name, exact: true });
-  const choose = (label, value) => page.getByLabel(label, { exact: true }).selectOption(value);
-  const item = (title) => page.locator('.tile').filter({ has: heading(title) });
+  const button = (/** @type {string} */ name) => page.getByRole('button', { name, exact: true });
+  const heading = (/** @type {string} */ name) => page.getByRole('heading', { name, exact: true });
+  const choose = (/** @type {string} */ label, /** @type {string} */ value) =>
+    page.getByLabel(label, { exact: true }).selectOption(value);
+  const item = (/** @type {string} */ title) =>
+    page.locator('.tile').filter({ has: heading(title) });
   const fits = async () =>
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -160,11 +172,13 @@ test('organizes different note types and restores a private checklist on mobile'
     const title = 'The Sunday reset';
     await expect(item(title)).toHaveClass(/tone-sage/);
     await expect(item(title)).toContainText('1 of 2 complete');
-    for (const [kind, color, category, name, check] of [
+    /** @type {[string, string, string, string, string][]} */
+    const templates = [
       ['idea', 'sand', 'Ideas', 'A small reading corner', 'Why it matters'],
       ['journal', 'clay', 'Personal', 'A quiet morning', 'Today I noticed'],
       ['meeting', 'ivory', 'Work', 'Product team catch-up', 'Decisions'],
-    ]) {
+    ];
+    for (const [kind, color, category, name, check] of templates) {
       await page.getByRole('link', { name: 'New note' }).click();
       await page.getByLabel('Note title').fill(name);
       await choose('Note type', kind);
@@ -196,7 +210,7 @@ test('organizes different note types and restores a private checklist on mobile'
     await item(title).getByRole('button', { name: 'Unarchive' }).click();
     await expect(heading('No matching notes')).toBeVisible();
     await page.setViewportSize({ width: 320, height: 780 });
-    async function go(label) {
+    async function go(/** @type {string | RegExp} */ label) {
       await button('Open sidebar').click();
       await page.getByRole('dialog').getByRole('button', { name: label }).click();
     }
@@ -277,5 +291,45 @@ test('uses the keyboard for account validation, navigation and recovery on narro
     await expect(page).toHaveURL(/dashboard$/);
   } finally {
     await removeTestAccounts([owner]);
+  }
+});
+
+test('protects a newer note and an unsaved draft across tabs', async ({ page }) => {
+  const email = randomUUID() + '@example.org';
+  try {
+    await account(page, email, 'Notes9-' + randomUUID(), true);
+    await page.getByRole('link', { name: 'New note' }).click();
+    await page.getByLabel('Note title').fill('Original');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await page.getByRole('heading', { name: 'Original', level: 3 }).click();
+    await expect(page.getByRole('heading', { name: 'Original' })).toBeVisible();
+    const sibling = await page.context().newPage();
+    await sibling.goto(page.url());
+    await sibling.getByRole('link', { name: 'Edit', exact: true }).click();
+    await sibling.getByLabel('Note title').fill('Saved in another tab');
+    await sibling.getByRole('button', { name: 'Save note' }).click();
+    await expect(sibling.getByText('Note saved', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete note' }).click();
+    await expect(page.getByRole('alert')).toContainText('check the latest version');
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Saved in another tab' })).toBeVisible();
+    await sibling.getByRole('link', { name: 'New note' }).click();
+    await sibling.getByLabel('Note title').fill('My unsaved draft');
+    await page.route('**/api/auth/logout', (route) => route.abort(), { times: 1 });
+    const verification = page.waitForResponse(
+      (response) => response.url().endsWith('/api/users/me') && response.status() === 200,
+    );
+    await logout(page);
+    await verification;
+    await sibling.bringToFront();
+    await expect(sibling.getByLabel('Note title')).toHaveValue('My unsaved draft');
+    await sibling.getByRole('button', { name: 'Save note' }).click();
+    await expect(
+      sibling.getByRole('heading', { name: 'My unsaved draft', level: 3 }),
+    ).toBeVisible();
+    await sibling.close();
+  } finally {
+    await removeTestAccounts([email]);
   }
 });

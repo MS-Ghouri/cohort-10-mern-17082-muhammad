@@ -191,7 +191,7 @@ function NotesView({
           </div>
           {result.kind === 'checklist' && (
             <Checklist
-              key={result.revision ?? result.updatedAt}
+              onSaved={(saved) => setResult((current) => (current === result ? saved : current))}
               note={result}
               sessionId={sessionId}
               onExpired={onExpired}
@@ -223,16 +223,17 @@ function NotesView({
   );
 }
 function Checklist({
+  onSaved,
   note,
   sessionId,
   onExpired,
 }: {
+  onSaved: (note: Note) => void;
   note: Note;
   sessionId: string;
   onExpired: () => void;
 }) {
-  const [confirmed, setConfirmed] = useState(note);
-  const items = confirmed.tasks;
+  const items = note.tasks;
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   // Keep the last confirmed tasks intact until the server acknowledges the change.
   function toggled(index: number | null) {
@@ -249,9 +250,9 @@ function Checklist({
       const saved = await changeNote(sessionId, note.id, {
         kind: 'checklist',
         tasks,
-        expectedRevision: confirmed.revision,
+        expectedRevision: note.revision,
       });
-      setConfirmed(saved);
+      onSaved(saved);
     } catch (error) {
       if (error instanceof NoteWriteError && error.status === 401) onExpired();
       else
