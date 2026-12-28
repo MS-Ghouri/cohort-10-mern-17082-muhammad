@@ -1,12 +1,26 @@
-import { useState } from 'react';
-import { Link, useMatch } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useMatch, useNavigationType } from 'react-router-dom';
 import { Notes } from './Notes';
-import { ArrowLeft, LogOut } from 'lucide-react';
+import { ArrowLeft, CircleCheck, LogOut } from 'lucide-react';
 import { AccountError, signOut, type Account } from '../api/account';
 import { Brand } from './Brand';
 
 import { initialWorkspace } from '../api/notes';
 import { Sidebar, SearchBar } from './Sidebar';
+function SaveNotice() {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return visible ? (
+    <p role="status" className="save-notice">
+      <CircleCheck size={18} aria-hidden="true" />
+      Note saved
+    </p>
+  ) : null;
+}
+
 interface Props {
   account: Account;
   onCount: (total: number) => void;
@@ -15,6 +29,9 @@ interface Props {
 }
 export function Workspace({ account, onLogout, onExpired, onCount }: Props) {
   const { user, noteCount } = account;
+  const location = useLocation();
+  // History navigation and reloads must not repeat an earlier save.
+  const saved = useNavigationType() === 'REPLACE' && location.state?.noteSaved === true;
   const dashboard = !!useMatch('/dashboard');
   const [data, setData] = useState({
     ...initialWorkspace,
@@ -64,6 +81,7 @@ export function Workspace({ account, onLogout, onExpired, onCount }: Props) {
             )}
           </nav>
         </header>
+        {dashboard && saved && <SaveNotice key={location.key} />}
         {profile ? (
           <main className="profile">
             <Link to="/dashboard">

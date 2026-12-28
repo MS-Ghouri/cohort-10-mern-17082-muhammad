@@ -160,6 +160,7 @@ describe('Editing notes', () => {
     await writeParagraph(full.content);
     click('Save note');
     await screen.findByRole('heading', { name: note.title, level: 3 });
+    expect(screen.getByText('Note saved')).toHaveAttribute('role', 'status');
     expect(fetchApi).toHaveBeenNthCalledWith(
       2,
       '/api/notes',
@@ -189,8 +190,10 @@ describe('Editing notes', () => {
     expect(screen.getByLabelText('Note content').textContent).toBe('');
     click('Save note');
     await screen.findByText(/draft is still here/);
+    expect(screen.queryByText('Note saved')).toBeNull();
     click('Save note');
     await screen.findByText('My notes');
+    expect(screen.getByText('Note saved')).toBeVisible();
     expect(fetchApi).toHaveBeenNthCalledWith(
       5,
       '/api/notes/12',
@@ -296,6 +299,7 @@ describe('Editing notes', () => {
     expect(screen.getByDisplayValue('Draft')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
     await screen.findByText('Page 2 of 2');
+    expect(screen.queryByText('Note saved')).toBeNull();
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(fetchApi).toHaveBeenCalledTimes(2);
   });
