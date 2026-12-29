@@ -72,10 +72,14 @@ export function noteService(forUser: (userId: number) => ReturnType<typeof noteR
     },
     async remove(userId: number, id: number, expectedRevision: number) {
       const notes = forUser(userId);
-      if (await notes.remove(id, expectedRevision)) return;
-      if (await notes.find(id)) {
-        throw new AppError(409, 'This note changed. Reload before deleting.');
+      let exists: boolean;
+      try {
+        if (await notes.remove(id, expectedRevision)) return;
+        exists = Boolean(await notes.find(id));
+      } catch (cause) {
+        throw new Error('Could not complete note deletion', { cause });
       }
+      if (exists) throw new AppError(409, 'This note changed. Reload before deleting.');
       throw new AppError(404, 'Note not found');
     },
   };
