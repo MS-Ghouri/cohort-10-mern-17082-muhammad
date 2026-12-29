@@ -2,7 +2,7 @@
 
 *your daily notes keeper*
 
-**Version 1.0.2** · Cohort 10 project by Muhammad Shayan Ghouri
+**Version 1.0.3** · Cohort 10 project by Muhammad Shayan Ghouri
 
 Notesify is a private notes workspace built with React, Express, TypeScript and MySQL. Sign in to capture an idea, keep a journal or turn a list into a checklist. Each account has its own notes, collections and profile.
 

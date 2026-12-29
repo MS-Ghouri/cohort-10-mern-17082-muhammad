@@ -491,6 +491,22 @@ describe('Workspace organization', () => {
       expect.objectContaining({ body: expect.stringContaining('"expectedRevision":7') }),
     );
   });
+  it('clears a stale checklist warning after unpinning loads a newer revision', async () => {
+    const latest = { ...grocery, revision: 9, pinned: false };
+    fetchApi
+      .mockResolvedValueOnce(response({ note: { ...grocery, revision: 7 } }))
+      .mockResolvedValueOnce(response({}, 409))
+      .mockResolvedValueOnce(response({ note: latest }))
+      .mockResolvedValueOnce(response({ note: latest }));
+    open('/notes/12');
+    const box = await screen.findByLabelText('Buy fruit');
+    fireEvent.click(box);
+    await screen.findByRole('alert');
+    click('Unpin');
+    await screen.findByRole('button', { name: 'Pin' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('Buy fruit')).toBe(box);
+  });
   it('checks an item in the reader and keeps it checked when a later update fails', async () => {
     fetchApi
       .mockResolvedValueOnce(response({ note: grocery }))
