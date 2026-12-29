@@ -48,6 +48,13 @@ describe('Note service with a stub repository', () => {
     repository.find.resolves({ id: 8, revision: 2 });
     await rejects(service.remove(7, 8, 1), { statusCode: 409 });
   });
+  it('preserves a deletion lookup failure instead of treating it as a missing note', async () => {
+    const { service, repository } = fixture();
+    const cause = new Error('Lookup unavailable');
+    repository.remove.resolves(false);
+    repository.find.rejects(cause);
+    await rejects(service.remove(7, 8, 1), { message: 'Could not complete note deletion', cause });
+  });
   it('exposes checklist previews without sending full tasks or content', async () => {
     const { service, repository } = fixture();
     repository.list.resolves([

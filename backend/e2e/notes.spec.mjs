@@ -329,6 +329,8 @@ test('protects a newer note and an unsaved draft across tabs', async ({ page }) 
       sibling.getByRole('heading', { name: 'My unsaved draft', level: 3 }),
     ).toBeVisible();
     await sibling.close();
+  } catch (cause) {
+    throw new Error('Two-tab recovery failed during the delete or logout scenario', { cause });
   } finally {
     await removeTestAccounts([email]);
   }
