@@ -160,6 +160,8 @@ it('preserves a sibling draft when logout fails and the session is still active'
     await screen.findByText(/Couldn’t log out/);
     expect(fetchApi).toHaveBeenCalledTimes(3);
     expect(channel.postMessage).not.toHaveBeenCalled();
+  } catch (cause) {
+    throw new Error('Failed to verify sibling session protection after logout', { cause });
   } finally {
     globalThis.BroadcastChannel = original;
   }

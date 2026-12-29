@@ -134,19 +134,29 @@ describe('Private notes', () => {
       .set('X-Notesify-Session', account.sessionId);
   }
   async function deleteLatest(path: string) {
-    const { body } = await get(path).expect(200);
-    await write('delete', path).send({ expectedRevision: body.data.note.revision }).expect(204, '');
+    try {
+      const { body } = await get(path).expect(200);
+      await write('delete', path)
+        .send({ expectedRevision: body.data.note.revision })
+        .expect(204, '');
+    } catch (cause) {
+      throw new Error('Could not remove the latest test note at ' + path, { cause });
+    }
   }
 
   it('rejects an unversioned or stale deletion without losing a newer edit', async () => {
-    const created = await write('post').send({ title: 'Draft' }).expect(201);
-    const { id, revision } = created.body.data.note;
-    const path = '/' + id;
-    await write('put', path).send({ title: 'Newer edit' }).expect(200);
-    await write('delete', path).send({}).expect(400);
-    await write('delete', path).send({ expectedRevision: revision }).expect(409);
-    expect((await get(path).expect(200)).body.data.note.title).to.equal('Newer edit');
-    await deleteLatest(path);
+    try {
+      const created = await write('post').send({ title: 'Draft' }).expect(201);
+      const { id, revision } = created.body.data.note;
+      const path = '/' + id;
+      await write('put', path).send({ title: 'Newer edit' }).expect(200);
+      await write('delete', path).send({}).expect(400);
+      await write('delete', path).send({ expectedRevision: revision }).expect(409);
+      expect((await get(path).expect(200)).body.data.note.title).to.equal('Newer edit');
+      await deleteLatest(path);
+    } catch (cause) {
+      throw new Error('Failed to verify revision checks on permanent deletion', { cause });
+    }
   });
 
   it('creates, edits, clears and permanently removes a note without logging its text', async () => {
