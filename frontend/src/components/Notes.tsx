@@ -240,11 +240,13 @@ function Checklist({
     return items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
   }
   const visible = pendingIndex === null ? items : toggled(pendingIndex);
-  const [errorMessage, setErrorMessage] = useState('');
+  // A late failure must not appear on a newer revision of the checklist.
+  const [failure, setFailure] = useState<{ revision: number; message: string }>();
+  const errorMessage = failure?.revision === note.revision ? failure.message : undefined;
   async function toggle(index: number) {
     if (pendingIndex !== null) return;
     setPendingIndex(index);
-    setErrorMessage('');
+    setFailure(undefined);
     const tasks = toggled(index);
     try {
       const saved = await changeNote(sessionId, note.id, {
@@ -256,11 +258,13 @@ function Checklist({
     } catch (error) {
       if (error instanceof NoteWriteError && error.status === 401) onExpired();
       else
-        setErrorMessage(
-          error instanceof NoteWriteError && error.status === 409
-            ? 'This checklist changed in another tab. Reload to see the latest items.'
-            : 'Couldn’t update this item. Try again.',
-        );
+        setFailure({
+          revision: note.revision,
+          message:
+            error instanceof NoteWriteError && error.status === 409
+              ? 'This checklist changed in another tab. Reload to see the latest items.'
+              : 'Couldn’t update this item. Try again.',
+        });
     } finally {
       setPendingIndex(null);
     }
