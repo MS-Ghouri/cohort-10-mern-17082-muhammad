@@ -16,6 +16,4 @@ reviews:
         PropTypes. Ensure async failures reach the central error handler; a
         correct async-handler wrapper is acceptable without redundant try/catch.
         Check per-user note ownership, validation, logging redaction, and safe
-        rich-text handling where relevant. Check that implementation changes
-        update IMPLEMENTATION_LOG.md and the task tracker. Distinguish required
-        first-release behavior from optional prototype ideas.
+        rich-text handling where relevant.

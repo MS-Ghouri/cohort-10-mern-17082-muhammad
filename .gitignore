@@ -27,3 +27,18 @@ temp/
 .playwright-mcp/
 test-results/
 playwright-report/
+
+# Local workspace and study materials
+/AGENTS.md
+/IMPLEMENTATION_LOG.md
+/docs/learning.md
+/docs/implementation/
+/docs/decisions/
+/docs/design/
+/docs/reference/
+/docs/requirements.md
+/docs/roadmap.md
+/docs/tasks.md
+/docs/git-workflow.md
+/docs/upstream-*
+/scripts/audit_upstream_submission.py
